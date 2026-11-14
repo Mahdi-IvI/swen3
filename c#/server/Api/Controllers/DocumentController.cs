@@ -1,5 +1,6 @@
 using Api.DTOs;
 using AutoMapper;
+using Api.Storage;
 using Bll.@new;
 using Bll.@new.Exceptions;
 using Models;
@@ -15,7 +16,11 @@ using Microsoft.AspNetCore.Mvc;
 [ApiController]
 [Authorize]
 // HTTP-Schnittstelle für Dokumente; alle Endpunkte benötigen ein gültiges JWT.
-public class DocumentsController(IDocumentService documentService, ILogger<DocumentsController> logger, IMapper mapper)
+public class DocumentsController(
+    IDocumentService documentService,
+    IDocumentObjectStore objectStore,
+    ILogger<DocumentsController> logger,
+    IMapper mapper)
     : ControllerBase
 {
     [HttpGet]
@@ -102,6 +107,91 @@ public class DocumentsController(IDocumentService documentService, ILogger<Docum
         }
     }
 
+    [HttpPost("upload")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(26 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 26 * 1024 * 1024)]
+    public async Task<ActionResult<DocumentDto>> Upload(
+        [FromForm] DocumentUploadRequest request,
+        CancellationToken cancellationToken)
+    {
+        var username = GetUsername();
+        if (username is null)
+        {
+            return Unauthorized();
+        }
+
+        if (request.File.Length is <= 0 or > 25 * 1024 * 1024)
+        {
+            return BadRequest("File must be between 1 byte and 25 MB.");
+        }
+
+        var fileName = request.File.FileName.Replace('\\', '/').Split('/').Last();
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return BadRequest("File name is required.");
+        }
+
+        var objectKey = $"{Guid.NewGuid():N}{Path.GetExtension(fileName)}";
+        var document = new Document
+        {
+            Id = 0,
+            Username = username,
+            Name = request.Name,
+            Description = request.Description,
+            FileName = fileName,
+            SizeBytes = request.File.Length,
+            ObjectKey = objectKey,
+            ContainingFolder = request.ContainingFolder
+        };
+        var objectUploaded = false;
+
+        try
+        {
+            await using var stream = request.File.OpenReadStream();
+            await objectStore.UploadAsync(objectKey, stream, request.File.Length,
+                string.IsNullOrWhiteSpace(request.File.ContentType)
+                    ? "application/octet-stream"
+                    : request.File.ContentType,
+                cancellationToken);
+            objectUploaded = true;
+
+            var savedDocument = await documentService.InsertDocumentAsync(username, document);
+            var createdDocument = mapper.Map<DocumentDto>(savedDocument);
+            logger.LogInformation("User {Username} uploaded document {DocumentId} to object {ObjectKey}.",
+                username, savedDocument.Id, objectKey);
+            return Created($"/api/documents/{savedDocument.Id}", createdDocument);
+        }
+        catch (FolderNotFoundException exception)
+        {
+            await TryDeleteUploadedObjectAsync(objectKey, objectUploaded, cancellationToken);
+            return NotFound(exception.Message);
+        }
+        catch (DocumentAlreadyExistsException exception)
+        {
+            await TryDeleteUploadedObjectAsync(objectKey, objectUploaded, cancellationToken);
+            return Conflict(exception.Message);
+        }
+        catch
+        {
+            if (document.Id > 0)
+            {
+                try
+                {
+                    await documentService.RemoveDocumentAsync(username, document.Id);
+                }
+                catch (Exception cleanupException)
+                {
+                    logger.LogError(cleanupException,
+                        "Could not remove document {DocumentId} after upload failure.", document.Id);
+                }
+            }
+
+            await TryDeleteUploadedObjectAsync(objectKey, objectUploaded, cancellationToken);
+            throw;
+        }
+    }
+
     [HttpPut("{id:int}")]
     // Aktualisiert ein Dokument und prüft, dass Pfad-ID und Body-ID zusammenpassen.
     public async Task<ActionResult<DocumentDto>> Update(int id, [FromBody] DocumentDto documentDto)
@@ -166,5 +256,23 @@ public class DocumentsController(IDocumentService documentService, ILogger<Docum
     private string? GetUsername()
     {
         return User.FindFirstValue(ClaimTypes.Name);
+    }
+
+    private async Task TryDeleteUploadedObjectAsync(
+        string objectKey, bool objectUploaded, CancellationToken cancellationToken)
+    {
+        if (!objectUploaded)
+        {
+            return;
+        }
+
+        try
+        {
+            await objectStore.DeleteAsync(objectKey, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Could not clean up uploaded object {ObjectKey}.", objectKey);
+        }
     }
 }

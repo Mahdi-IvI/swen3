@@ -219,7 +219,7 @@
     <dialog #documentDialog class="editor-dialog" aria-labelledby="document-dialog-title"
             (cancel)="documentBusy ? $event.preventDefault() : cancelDocumentForm()">
         <form class="editor-form" #documentForm="ngForm" (ngSubmit)="saveDocument()">
-            <h2 id="document-dialog-title">{{ editingDocument === null ? 'Dokument-Platzhalter erstellen' : 'Dokument bearbeiten' }}</h2>
+            <h2 id="document-dialog-title">{{ editingDocument === null ? 'Datei hochladen' : 'Dokument bearbeiten' }}</h2>
             <label for="document-name">Name</label>
             <input id="document-name" name="documentName" [(ngModel)]="documentName" required autofocus
                    [disabled]="documentBusy">
@@ -227,15 +227,24 @@
             <input id="document-description" name="documentDescription" [(ngModel)]="documentDescription" required
                    [disabled]="documentBusy">
             <ng-container *ngIf="editingDocument === null">
-                <label for="document-file-name">Dateiname</label>
-                <input id="document-file-name" name="documentFileName" [(ngModel)]="documentFileName" required
-                       placeholder="beispiel.pdf" [disabled]="documentBusy">
+                <label for="document-upload-folder">Zielordner</label>
+                <select id="document-upload-folder" name="uploadFolderId" [(ngModel)]="uploadFolderId"
+                        [disabled]="documentBusy">
+                    <option [ngValue]="null">Hauptordner</option>
+                    <option *ngFor="let folder of folders" [ngValue]="folder.id">{{ folderPath(folder) }}</option>
+                </select>
+                <label for="document-file">Datei</label>
+                <input #documentFileInput id="document-file" name="documentFile" type="file" required
+                       (change)="selectDocumentFile($event)" [disabled]="documentBusy" aria-describedby="document-file-help">
+                <small id="document-file-help">
+                    {{ selectedFile ? formatFileSize(selectedFile.size) + ' ausgewählt · maximal 25 MB' : 'Maximal 25 MB.' }}
+                </small>
             </ng-container>
             <p class="error-message" *ngIf="error" role="alert">{{ error }}</p>
             <div class="toolbar-actions">
                 <button type="submit" class="action-button primary"
-                        [disabled]="documentForm.invalid || !documentName.trim() || !documentDescription.trim() || (editingDocument === null && !documentFileName.trim()) || documentBusy">
-                    {{ editingDocument === null ? 'Erstellen' : 'Speichern' }}
+                        [disabled]="documentForm.invalid || !documentName.trim() || !documentDescription.trim() || (editingDocument === null && !selectedFile) || documentBusy">
+                    {{ documentBusy ? 'Bitte warten…' : editingDocument === null ? 'Hochladen' : 'Speichern' }}
                 </button>
                 <button type="button" class="action-button secondary" [disabled]="documentBusy"
                         (click)="cancelDocumentForm()">Abbrechen

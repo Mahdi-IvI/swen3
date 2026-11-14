@@ -19,6 +19,11 @@ services:
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__UserName: dsmuser
       RabbitMQ__Password: dsmpassword
+      MinIO__Endpoint: minio:9000
+      MinIO__AccessKey: "${MINIO_ROOT_USER}"
+      MinIO__SecretKey: "${MINIO_ROOT_PASSWORD}"
+      MinIO__Bucket: documents
+      MinIO__UseSSL: "false"
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=dsm;Username=dsmuser;Password=dsmpassword
       Jwt__SecretKey: "${JWT_SECRET}"
     ports:
@@ -28,6 +33,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -46,6 +53,34 @@ services:
       timeout: 5s
       retries: 10
 
+  minio:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD}"
+      MC_HOST_local: "http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@127.0.0.1:9000"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mcli", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: docker.io/pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    command: ["mb", "--ignore-existing", "local/documents"]
+    restart: on-failure
+    environment:
+      MC_HOST_local: "http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@minio:9000"
+
   ocr-worker:
     build:
       context: ./c#/server
@@ -54,9 +89,16 @@ services:
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__UserName: dsmuser
       RabbitMQ__Password: dsmpassword
+      MinIO__Endpoint: minio:9000
+      MinIO__AccessKey: "${MINIO_ROOT_USER}"
+      MinIO__SecretKey: "${MINIO_ROOT_PASSWORD}"
+      MinIO__Bucket: documents
+      MinIO__UseSSL: "false"
     depends_on:
       rabbitmq:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
 
   # Datenbank für Benutzer, Ordner und Dokument-Metadaten.
   postgres:
@@ -83,3 +125,4 @@ services:
 volumes:
   dsm_data:
   rabbitmq_data:
+  minio_data:

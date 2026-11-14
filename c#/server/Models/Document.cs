@@ -11,6 +11,7 @@ public class Document
     public required string Description { get; set; }
     public required string FileName { get; set; }
     public long? SizeBytes { get; set; }
+    public string? ObjectKey { get; set; }
     [NotMapped] public string Summery { get; set; } = string.Empty;
     public int? ContainingFolder { get; set; }
 }

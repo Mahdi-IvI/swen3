@@ -28,7 +28,7 @@ public class DocumentService(
         }
 
         await messagePublisher.PublishAsync(
-            new ProcessDocumentMessage(Guid.NewGuid(), newDocument.Id, newDocument.FileName));
+            new ProcessDocumentMessage(Guid.NewGuid(), newDocument.Id, newDocument.FileName, newDocument.ObjectKey));
 
         return newDocument;
     }

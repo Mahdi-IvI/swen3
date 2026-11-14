@@ -86,6 +86,9 @@ h1 { margin: 0; font: 700 32px 'Manrope', sans-serif; letter-spacing: -.04em; }
 .editor-dialog::backdrop { background: #192b3680; }
 .editor-form { display: grid; gap: 12px; }
 .editor-form h2 { margin: 0 0 8px; font: 700 22px 'Manrope', sans-serif; }
+.editor-form small { color: #78868b; font-size: 13px; }
+.editor-form select { width: 100%; min-width: 0; padding: 11px 13px; border: 1px solid #dce5e1; border-radius: 9px; outline: none; background: #fbfcfc; color: #192b36; font: inherit; }
+.editor-form select:focus { border-color: #439879; box-shadow: 0 0 0 3px #43987920; }
 .folder-open { flex: 1; margin: 0; text-align: left; overflow-wrap: anywhere; }
 button:disabled { opacity: .6; cursor: default; transform: none; }
 /* Auf schmalen Bildschirmen werden Kopfzeile und Dokumentzeilen umgebrochen. */

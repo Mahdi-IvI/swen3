@@ -3,6 +3,7 @@ using Api;
 using Api.Exceptions;
 using Api.Messaging;
 using Api.Services;
+using Api.Storage;
 using Bll.@new;
 using Bll.@new.Messaging;
 using Dal;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Minio;
 using Models.Messaging;
 
 
@@ -36,6 +38,16 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 builder.Services.AddScoped<IDocumentMessagePublisher, RabbitMqDocumentMessagePublisher>();
 builder.Services.AddHostedService<RabbitMqResultConsumer>();
+
+var minioOptions = builder.Configuration.GetSection("MinIO").Get<MinioOptions>()
+                   ?? throw new InvalidOperationException("MinIO settings are required.");
+builder.Services.Configure<MinioOptions>(builder.Configuration.GetSection("MinIO"));
+builder.Services.AddSingleton<IMinioClient>(_ => new MinioClient()
+    .WithEndpoint(minioOptions.Endpoint)
+    .WithCredentials(minioOptions.AccessKey, minioOptions.SecretKey)
+    .WithSSL(minioOptions.UseSSL)
+    .Build());
+builder.Services.AddSingleton<IDocumentObjectStore, MinioDocumentObjectStore>();
 
 // Registriert Services und Repositories, die ASP.NET später per Konstruktor bereitstellt.
 builder.Services.AddScoped<IPasswordHashingService, PasswordHashingService>();
@@ -96,14 +108,7 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "Enter your JWT token here. Example: Bearer eyJhbGciOi..."
     });
-
-    options.AddSecurityRequirement(_ => new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecuritySchemeReference("Bearer", null, null),
-            []
-        }
-    });
+    options.OperationFilter<BearerSecurityRequirementsOperationFilter>();
 });
 
 // Ab hier wird die Reihenfolge der Verarbeitung eingehender HTTP-Anfragen festgelegt.
@@ -132,6 +137,8 @@ if (app.Environment.IsDevelopment())
 
     var context = services.GetRequiredService<AppDbContext>();
     context.Database.EnsureCreated();
+    context.Database.ExecuteSqlRaw(
+        "ALTER TABLE \"Documents\" ADD COLUMN IF NOT EXISTS \"ObjectKey\" text NULL;");
 
     if (!context.Users.Any(user => user.Username == "admin"))
     {

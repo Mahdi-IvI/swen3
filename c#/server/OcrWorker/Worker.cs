@@ -1,12 +1,19 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Minio;
+using Minio.DataModel.Args;
 using Models.Messaging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using OcrWorker.Storage;
 
 namespace OcrWorker;
 
-public class Worker(IOptions<RabbitMqOptions> options, ILogger<Worker> logger) : BackgroundService
+public class Worker(
+    IOptions<RabbitMqOptions> options,
+    IOptions<MinioStorageOptions> minioOptions,
+    IMinioClient minioClient,
+    ILogger<Worker> logger) : BackgroundService
 {
     // Verbindet sich mit RabbitMQ und wartet im Hintergrund auf Aufträge.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -59,6 +66,39 @@ public class Worker(IOptions<RabbitMqOptions> options, ILogger<Worker> logger) :
             }
 
             // Platzhalter für OCR: Bis zur Implementierung wird derselbe Auftrag zurückgesendet.
+            if (!string.IsNullOrWhiteSpace(message.ObjectKey))
+            {
+                await using var fileContents = new MemoryStream();
+                var getObjectArgs = new GetObjectArgs()
+                    .WithBucket(minioOptions.Value.Bucket)
+                    .WithObject(message.ObjectKey)
+                    .WithCallbackStream(stream => stream.CopyToAsync(fileContents, stoppingToken));
+
+                try
+                {
+                    await minioClient.GetObjectAsync(getObjectArgs, stoppingToken);
+                }
+                catch (Exception exception)
+                {
+                    logger.LogError(exception,
+                        "Could not download object {ObjectKey} for document {DocumentId}; requeuing OCR job.",
+                        message.ObjectKey, message.DocumentId);
+                    await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: true,
+                        cancellationToken: stoppingToken);
+                    return;
+                }
+
+                logger.LogInformation(
+                    "Loaded {FileSizeBytes} bytes for document {DocumentId} from object {ObjectKey}.",
+                    fileContents.Length, message.DocumentId, message.ObjectKey);
+            }
+            else
+            {
+                logger.LogInformation(
+                    "Document {DocumentId} has no stored file object yet; skipping file download.",
+                    message.DocumentId);
+            }
+
             logger.LogInformation(
                 "OCR placeholder received message {MessageId} for document {DocumentId} ({FileName}).",
                 message.MessageId, message.DocumentId, message.FileName);

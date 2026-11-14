@@ -32,6 +32,8 @@ interface UserProfile {
     lastName: string;
 }
 
+const maxUploadBytes = 25 * 1024 * 1024;
+
 type Screen = 'login' | 'register' | 'documents' | 'document-detail' | 'profile';
 
 @Component({
@@ -43,6 +45,7 @@ type Screen = 'login' | 'register' | 'documents' | 'document-detail' | 'profile'
 export class AppComponent {
     @ViewChild('folderDialog', {static: true}) private folderDialog!: ElementRef<HTMLDialogElement>;
     @ViewChild('documentDialog', {static: true}) private documentDialog!: ElementRef<HTMLDialogElement>;
+    @ViewChild('documentFileInput') private documentFileInput?: ElementRef<HTMLInputElement>;
     // Alle Backend-Aufrufe beginnen mit /api; Proxy oder Nginx leiten sie weiter.
     private readonly apiUrl = '/api';
     private token = '';
@@ -66,7 +69,8 @@ export class AppComponent {
     editingDocument: DocumentItem | null = null;
     documentName = '';
     documentDescription = '';
-    documentFileName = '';
+    selectedFile: File | null = null;
+    uploadFolderId: number | null = null;
     documentBusy = false;
     profile: UserProfile | null = null;
     searchTerm = '';
@@ -195,9 +199,41 @@ export class AppComponent {
         this.editingDocument = document ?? null;
         this.documentName = document?.name ?? '';
         this.documentDescription = document?.description ?? '';
-        this.documentFileName = document?.fileName ?? '';
+        this.selectedFile = null;
+        this.uploadFolderId = document?.containingFolder ?? this.currentFolderId;
+        if (!document && this.documentFileInput) this.documentFileInput.nativeElement.value = '';
         this.error = '';
         this.documentDialog.nativeElement.showModal();
+    }
+
+    selectDocumentFile(event: Event): void {
+        const input = event.target as HTMLInputElement;
+        const file = input.files?.[0] ?? null;
+        this.error = '';
+
+        if (file && file.size > maxUploadBytes) {
+            input.value = '';
+            this.selectedFile = null;
+            this.error = 'Die Datei darf höchstens 25 MB groß sein.';
+            return;
+        }
+
+        this.selectedFile = file;
+    }
+
+    folderPath(folder: FolderItem): string {
+        const names = [folder.name];
+        let parentId = folder.containingFolder;
+        let remaining = this.folders.length;
+
+        while (parentId !== null && remaining-- > 0) {
+            const parent = this.folders.find((item) => item.id === parentId);
+            if (!parent) break;
+            names.unshift(parent.name);
+            parentId = parent.containingFolder;
+        }
+
+        return names.join(' / ');
     }
 
     cancelDocumentForm(): void {
@@ -205,38 +241,61 @@ export class AppComponent {
         this.editingDocument = null;
         this.documentName = '';
         this.documentDescription = '';
-        this.documentFileName = '';
+        this.selectedFile = null;
+        this.uploadFolderId = null;
+        if (this.documentFileInput) this.documentFileInput.nativeElement.value = '';
     }
 
-    // Speichert Dokument-Metadaten; je nach Zustand wird POST oder PUT verwendet.
     async saveDocument(): Promise<void> {
         if (this.documentBusy || !this.documentName.trim() || !this.documentDescription.trim()
-            || (!this.editingDocument && !this.documentFileName.trim())) return;
+            || (!this.editingDocument && !this.selectedFile)) return;
         this.documentBusy = true;
         this.error = '';
         const isNew = this.editingDocument === null;
-        const document = {
-            ...(this.editingDocument ?? {
-                id: 0,
-                fileName: this.documentFileName.trim(),
-                sizeBytes: null,
-                containingFolder: this.currentFolderId
-            }),
-            name: this.documentName.trim(),
-            description: this.documentDescription.trim()
-        };
         try {
             const options = {headers: new HttpHeaders({Authorization: `Bearer ${this.token}`})};
-            const saved = await firstValueFrom(isNew
-                ? this.http.post<DocumentItem>(`${this.apiUrl}/documents`, document, options)
-                : this.http.put<DocumentItem>(`${this.apiUrl}/documents/${document.id}`, document, options));
+            let saved: DocumentItem;
+            if (isNew && this.selectedFile) {
+                const formData = new FormData();
+                formData.append('Name', this.documentName.trim());
+                formData.append('Description', this.documentDescription.trim());
+                formData.append('File', this.selectedFile, this.selectedFile.name);
+                if (this.uploadFolderId !== null) {
+                    formData.append('ContainingFolder', this.uploadFolderId.toString());
+                }
+                saved = await firstValueFrom(this.http.post<DocumentItem>(
+                    `${this.apiUrl}/documents/upload`, formData, options));
+            } else if (this.editingDocument) {
+                const document = {
+                    ...this.editingDocument,
+                    name: this.documentName.trim(),
+                    description: this.documentDescription.trim()
+                };
+                saved = await firstValueFrom(this.http.put<DocumentItem>(
+                    `${this.apiUrl}/documents/${document.id}`, document, options));
+            } else {
+                return;
+            }
+
             this.documents = isNew
                 ? [...this.documents, saved]
                 : this.documents.map((item) => item.id === saved.id ? saved : item);
-            if (isNew) this.searchTerm = '';
+            if (isNew) {
+                this.searchTerm = '';
+                this.currentFolderId = saved.containingFolder;
+            }
             this.cancelDocumentForm();
-        } catch {
-            this.error = 'Dokument konnte nicht gespeichert werden.';
+        } catch (error) {
+            const status = error instanceof HttpErrorResponse ? error.status : 0;
+            this.error = status === 0
+                ? 'Backend nicht erreichbar.'
+                : status === 401
+                    ? 'Sitzung abgelaufen. Bitte erneut anmelden.'
+                    : status === 404
+                        ? 'Der ausgewählte Ordner wurde nicht gefunden.'
+                        : status === 413
+                            ? 'Die Datei darf höchstens 25 MB groß sein.'
+                            : 'Dokument konnte nicht gespeichert werden.';
         } finally {
             this.documentBusy = false;
         }
