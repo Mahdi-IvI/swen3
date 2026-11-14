@@ -1,5 +1,6 @@
 namespace Bll.@new.Exceptions;
 
+// Fachlicher Fehler: dieser Ordner ist für den Benutzer bereits vorhanden.
 public class FolderAlreadyExistsException : Exception
 {
     public FolderAlreadyExistsException()

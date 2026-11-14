@@ -7,6 +7,7 @@ using NUnit.Framework;
 
 namespace Tests;
 
+// Prüft Ordnerregeln wie Eigentümerschaft, Duplikate und gültige Elternordner.
 public class FolderServiceTests
 {
     [Test]

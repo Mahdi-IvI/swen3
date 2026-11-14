@@ -1,5 +1,6 @@
 namespace Models;
 
+// Internes Ordner-Modell; ContainingFolder bildet verschachtelte Ordner ab.
 public class Folder
 {
     public required int Id { get; set; }

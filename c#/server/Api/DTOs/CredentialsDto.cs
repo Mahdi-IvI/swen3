@@ -2,6 +2,7 @@
 
 namespace Api.DTOs;
 
+// Form der Login-Anfrage; Attribute prüfen die Felder automatisch bei der API-Anfrage.
 public class CredentialsDto
 {
     [Required]

@@ -2,6 +2,7 @@ using Models;
 
 namespace Dal;
 
+// Vertrag für die Datenbankoperationen auf Dokumenten.
 public interface IDocumentRepository
 {
     Task<IEnumerable<Document>> GetAllDocumentsAsync(string username);

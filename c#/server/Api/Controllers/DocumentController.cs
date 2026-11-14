@@ -14,10 +14,12 @@ using Microsoft.AspNetCore.Mvc;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
+// HTTP-Schnittstelle für Dokumente; alle Endpunkte benötigen ein gültiges JWT.
 public class DocumentsController(IDocumentService documentService, ILogger<DocumentsController> logger, IMapper mapper)
     : ControllerBase
 {
     [HttpGet]
+    // Gibt nur Dokumente des angemeldeten Benutzers zurück.
     public async Task<ActionResult<IEnumerable<DocumentDto>>> GetAll()
     {
         var username = GetUsername();
@@ -32,6 +34,7 @@ public class DocumentsController(IDocumentService documentService, ILogger<Docum
     }
 
     [HttpGet("search")]
+    // Sucht Dokumente des Benutzers nach dem übergebenen Suchbegriff.
     public async Task<ActionResult<IEnumerable<DocumentDto>>> Search(
         [FromQuery(Name = "term"), Required] string searchText)
     {
@@ -47,6 +50,7 @@ public class DocumentsController(IDocumentService documentService, ILogger<Docum
     }
 
     [HttpGet("{id:int}")]
+    // Lädt ein einzelnes Dokument; fremde oder unbekannte IDs erscheinen als nicht gefunden.
     public async Task<ActionResult<DocumentDto>> GetById(int id)
     {
         var username = GetUsername();
@@ -66,6 +70,7 @@ public class DocumentsController(IDocumentService documentService, ILogger<Docum
     }
 
     [HttpPost]
+    // Erstellt ein Dokument und gibt den gespeicherten Datensatz zurück.
     public async Task<ActionResult<DocumentDto>> Insert([FromBody] DocumentDto documentDto)
     {
         var username = GetUsername();
@@ -98,6 +103,7 @@ public class DocumentsController(IDocumentService documentService, ILogger<Docum
     }
 
     [HttpPut("{id:int}")]
+    // Aktualisiert ein Dokument und prüft, dass Pfad-ID und Body-ID zusammenpassen.
     public async Task<ActionResult<DocumentDto>> Update(int id, [FromBody] DocumentDto documentDto)
     {
         var username = GetUsername();
@@ -135,6 +141,7 @@ public class DocumentsController(IDocumentService documentService, ILogger<Docum
     }
 
     [HttpDelete("{id:int}")]
+    // Löscht das Dokument des angemeldeten Benutzers.
     public async Task<ActionResult> Delete(int id)
     {
         var username = GetUsername();

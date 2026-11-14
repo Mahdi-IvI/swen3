@@ -1,5 +1,6 @@
 namespace Dal;
 
+// Meldet, dass ein Datenbankeintrag wegen eines eindeutigen Schlüssels doppelt wäre.
 public class DuplicateKeyException : Exception
 {
     public DuplicateKeyException()

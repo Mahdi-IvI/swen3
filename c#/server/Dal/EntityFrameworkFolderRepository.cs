@@ -6,6 +6,7 @@ namespace Dal;
 
 public class EntityFrameworkFolderRepository(AppDbContext dbContext) : IFolderRepository
 {
+    // Dieses Repository liest und schreibt Ordner mit Entity Framework.
     public async Task<IEnumerable<Folder>> GetAllFoldersAsync(string username)
     {
         return await dbContext.Folders.AsNoTracking().Where(f => f.Username == username).ToListAsync();

@@ -6,6 +6,7 @@ namespace Bll.@new;
 
 public class FolderService(IFolderRepository folderRepository) : IFolderService
 {
+    // Legt einen Ordner an, nachdem geprüft wurde, ob sein übergeordneter Ordner gültig ist.
     public async Task<Folder> InsertFolderAsync(string username, Folder newFolder)
     {
         newFolder.Username = username;
@@ -24,11 +25,13 @@ public class FolderService(IFolderRepository folderRepository) : IFolderService
         return newFolder;
     }
 
+    // Listet nur die Ordner des angegebenen Benutzers.
     public Task<IEnumerable<Folder>> GetAllFoldersAsync(string username)
     {
         return folderRepository.GetAllFoldersAsync(username);
     }
 
+    // Liefert einen Ordner nur dann, wenn er diesem Benutzer gehört.
     public async Task<Folder> GetFolderByIdAsync(string username, int folderId)
     {
         return await folderRepository.GetFolderByIdAsync(username, folderId)
@@ -36,6 +39,7 @@ public class FolderService(IFolderRepository folderRepository) : IFolderService
                    $"Folder with ID '{folderId}' not found for user '{username}'.");
     }
 
+    // Aktualisiert einen Ordner und validiert seine neue Position in der Ordnerhierarchie.
     public async Task<Folder> UpdateFolderAsync(string username, Folder folder)
     {
         folder.Username = username;
@@ -54,6 +58,7 @@ public class FolderService(IFolderRepository folderRepository) : IFolderService
         return folder;
     }
 
+    // Löscht einen Ordner oder meldet, dass er für diesen Benutzer nicht gefunden wurde.
     public async Task RemoveFolderAsync(string username, int folderId)
     {
         if (!await folderRepository.DeleteFolderAsync(username, folderId))
@@ -62,6 +67,7 @@ public class FolderService(IFolderRepository folderRepository) : IFolderService
         }
     }
 
+    // Geht die Elternkette hoch und verhindert fehlende Eltern sowie Ordner-Schleifen.
     private async Task ValidateParentAsync(string username, int? parentId, int? folderId = null)
     {
         var visited = new HashSet<int>();

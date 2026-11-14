@@ -1,4 +1,5 @@
 <main class="page-shell">
+    <!-- Je nach Zustand zeigt die Hauptkomponente Login/Registrierung oder die App-Ansicht. -->
     <section class="auth-layout" *ngIf="screen === 'login' || screen === 'register'; else documentScreen">
         <div class="auth-card">
             <ng-container *ngIf="screen === 'login'; else registrationForm">
@@ -31,6 +32,7 @@
                 <button type="button" class="text-button" [disabled]="authBusy" (click)="showRegister()">Registrieren
                 </button>
             </ng-container>
+            <!-- Registrierungsformular; Angular prüft Pflichtfelder und Format direkt im Browser. -->
             <ng-template #registrationForm>
                 <h1 class="auth-title">Registration</h1>
                 <form #registerForm="ngForm" (ngSubmit)="register(registerForm)">
@@ -98,6 +100,7 @@
         </div>
     </section>
 
+    <!-- Angemeldete Ansicht: Profil, Dokumentdetails oder Dokument-/Ordnerübersicht. -->
     <ng-template #documentScreen>
         <section class="documents-page">
             <header class="page-header">
@@ -190,6 +193,7 @@
             </ng-container>
         </section>
     </ng-template>
+    <!-- Dialoge für die Formulare zum Erstellen und Bearbeiten von Ordnern und Dokumenten. -->
     <dialog #folderDialog class="editor-dialog" aria-labelledby="folder-dialog-title"
             (cancel)="folderBusy ? $event.preventDefault() : cancelFolderForm()">
         <form class="editor-form" #folderForm="ngForm" (ngSubmit)="saveFolder()">

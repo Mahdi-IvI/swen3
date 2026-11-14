@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Api.DTOs;
 
+// Öffentliches Datenformat für Ordner; ContainingFolder verweist auf den Elternordner.
 public class FolderDto
 {
     public int Id { get; set; }

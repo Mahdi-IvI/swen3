@@ -2,6 +2,7 @@
 
 namespace Api.Services;
 
+// Konfiguration für Aussteller, Empfänger, Ablaufzeit und Signaturschlüssel der JWTs.
 public sealed class JwtOptions
 {
     public const string Jwt = "Jwt";

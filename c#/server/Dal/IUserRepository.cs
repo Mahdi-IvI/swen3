@@ -2,6 +2,7 @@ using Models;
 
 namespace Dal;
 
+// Vertrag für die Datenbankoperationen auf Benutzerkonten.
 public interface IUserRepository
 {
     Task<User?> GetUserByUsernameAsync(string username);

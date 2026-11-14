@@ -1,6 +1,7 @@
 import {Component, Input} from '@angular/core';
 import {CommonModule} from '@angular/common';
 
+// Nur die Felder, die diese Anzeige für ein Dokument benötigt.
 export interface DocumentPropertiesData {
     name: string;
     description: string;
@@ -15,11 +16,13 @@ export interface DocumentPropertiesData {
     templateUrl: './document-properties.component.html'
 })
 export class DocumentPropertiesComponent {
+    // Diese Werte liefert die übergeordnete App-Komponente an die Anzeige.
     @Input() document: DocumentPropertiesData | null = null;
     @Input() folderName = '';
     @Input() busy = false;
     @Input() error = '';
 
+    // Ermittelt ein kurzes Dateityp-Label anhand der Dateiendung.
     fileType(fileName: string): string {
         const extension = fileName.split('.').pop()?.toLowerCase();
         if (extension === 'pdf') return 'PDF';
@@ -30,6 +33,7 @@ export class DocumentPropertiesComponent {
         return extension?.toUpperCase() || 'DATEI';
     }
 
+    // Wandelt Bytes in Bytes, KB, MB usw. um; ungültige Größen werden ausgeblendet.
     formatFileSize(sizeBytes: number | null | undefined): string {
         if (sizeBytes == null || !Number.isFinite(sizeBytes) || sizeBytes < 0) return '';
         if (sizeBytes < 1024) return `${sizeBytes} Bytes`;

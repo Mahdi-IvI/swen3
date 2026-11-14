@@ -1,5 +1,6 @@
 namespace Bll.@new.Exceptions;
 
+// Fachlicher Fehler: das angefragte Dokument wurde nicht gefunden.
 public class DocumentNotFoundException : Exception
 {
     public DocumentNotFoundException()

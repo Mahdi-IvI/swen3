@@ -2,6 +2,7 @@ using Models;
 
 namespace Dal;
 
+// Vertrag für die Datenbankoperationen auf Ordnern.
 public interface IFolderRepository
 {
     Task<IEnumerable<Folder>> GetAllFoldersAsync(string username);

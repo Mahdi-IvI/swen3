@@ -6,6 +6,7 @@ namespace Dal;
 
 public class EntityFrameworkDocumentRepository(AppDbContext dbContext) : IDocumentRepository
 {
+    // Dieses Repository liest und schreibt Dokumente mit Entity Framework.
     public async Task<IEnumerable<Document>> GetAllDocumentsAsync(string username)
     {
         return await dbContext.Documents.AsNoTracking().Where(f => f.Username == username).ToListAsync();

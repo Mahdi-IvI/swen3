@@ -2,6 +2,7 @@ using Models;
 
 namespace Bll.@new;
 
+// Vertrag für Suchen, Registrieren und Ändern von Benutzerkonten.
 public interface IUserService
 {
     Task<User> GetUserByUsernameAsync(string username);

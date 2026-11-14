@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Models;
 
+// Internes Dokumentmodell, das in der Datenbank gespeichert wird.
 public class Document
 {
     public required int Id { get; set; }

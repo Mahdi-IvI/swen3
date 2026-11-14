@@ -7,6 +7,7 @@ using Models;
 
 namespace Api.Services;
 
+// Erstellt signierte JWTs, mit denen der Client spätere API-Anfragen authentifiziert.
 public class TokenService(IOptions<JwtOptions> options) : ITokenService
 {
     private readonly JwtOptions _options = options.Value;

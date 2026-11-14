@@ -8,6 +8,7 @@ import {CommonModule} from '@angular/common';
     templateUrl: './user-profile.component.html'
 })
 export class UserProfileComponent {
+    // Profilwerte und Dokumentanzahl kommen von der übergeordneten Komponente.
     @Input() firstName = '';
     @Input() lastName = '';
     @Input() documentCount = 0;

@@ -6,6 +6,7 @@ namespace Bll.@new;
 
 public class UserService(IUserRepository userRepository) : IUserService
 {
+    // Wandelt einen fehlenden Datenbanktreffer in eine fachliche "nicht gefunden"-Exception um.
     public async Task<User> GetUserByUsernameAsync(string username)
     {
         var user = await userRepository.GetUserByUsernameAsync(username) ??
@@ -14,6 +15,7 @@ public class UserService(IUserRepository userRepository) : IUserService
         return user;
     }
 
+    // Prüft Eindeutigkeit und erstellt den Benutzer; das Passwort kommt bereits gehasht an.
     public async Task<User> RegisterUserAsync(string username, string hashedPassword,
         string email, string firstName, string lastName)
     {
@@ -48,6 +50,7 @@ public class UserService(IUserRepository userRepository) : IUserService
         return user;
     }
 
+    // Aktualisiert Namen und ändert das Passwort nur, wenn ein neuer Hash übergeben wurde.
     public async Task<User> UpdateProfileAsync(string username, string firstName, string lastName, string? hashedPassword)
     {
         var user = await GetUserByUsernameAsync(username);

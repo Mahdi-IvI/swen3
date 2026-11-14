@@ -3,6 +3,7 @@ using NUnit.Framework;
 
 namespace Tests;
 
+// Stellt sicher, dass ein passendes Passwort erkannt und ein falsches abgelehnt wird.
 public class PasswordHashingServiceTests
 {
     [Test]

@@ -6,6 +6,7 @@ using RabbitMQ.Client;
 
 namespace Api.Messaging;
 
+// Sendet nach dem Speichern eines Dokuments eine Nachricht an die OCR-Warteschlange.
 public class RabbitMqDocumentMessagePublisher(
     IOptions<RabbitMqOptions> options,
     ILogger<RabbitMqDocumentMessagePublisher> logger) : IDocumentMessagePublisher

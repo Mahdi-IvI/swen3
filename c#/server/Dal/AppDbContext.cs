@@ -3,12 +3,14 @@ using Models;
 
 namespace Dal;
 
+// Entity Framework bildet über diesen Kontext die Tabellen und Beziehungen der Datenbank ab.
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Folder> Folders => Set<Folder>();
 
+    // Legt Primärschlüssel, Fremdschlüssel, Löschregeln und eindeutige Benutzerfelder fest.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Document>(document => { document.HasKey(t => t.Id); });

@@ -2,6 +2,7 @@ using Models;
 
 namespace Bll.@new;
 
+// Vertrag für Regeln und Abläufe rund um Dokumente.
 public interface IDocumentService
 {
     Task<Document> InsertDocumentAsync(string username, Document newDocument);

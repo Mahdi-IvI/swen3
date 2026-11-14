@@ -6,6 +6,7 @@ import {firstValueFrom} from 'rxjs';
 import {UserProfileComponent} from './user-profile.component';
 import {DocumentPropertiesComponent} from './document-properties.component';
 
+// Diese Typen beschreiben die Daten, die die Oberfläche vom Backend bekommt.
 interface DocumentItem {
     id: number;
     name: string;
@@ -42,6 +43,7 @@ type Screen = 'login' | 'register' | 'documents' | 'document-detail' | 'profile'
 export class AppComponent {
     @ViewChild('folderDialog', {static: true}) private folderDialog!: ElementRef<HTMLDialogElement>;
     @ViewChild('documentDialog', {static: true}) private documentDialog!: ElementRef<HTMLDialogElement>;
+    // Alle Backend-Aufrufe beginnen mit /api; Proxy oder Nginx leiten sie weiter.
     private readonly apiUrl = '/api';
     private token = '';
     screen: Screen = 'login';
@@ -72,6 +74,7 @@ export class AppComponent {
     constructor(private readonly http: HttpClient) {
     }
 
+    // Getter berechnen, welche Elemente im aktuell geöffneten Ordner angezeigt werden.
     get filteredDocuments(): DocumentItem[] {
         const term = this.searchTerm.trim().toLocaleLowerCase('de');
         const documents = this.documents.filter((document) => document.containingFolder === this.currentFolderId);
@@ -95,6 +98,7 @@ export class AppComponent {
         return this.folders.find((folder) => folder.id === folderId)?.name ?? `Ordner #${folderId}`;
     }
 
+    // Lädt Details für ein einzelnes Dokument und zeigt sie in der Detailansicht.
     async showDocumentDetails(id: number): Promise<void> {
         if (this.detailBusy || !this.token) return;
         this.selectedDocument = null;
@@ -117,6 +121,7 @@ export class AppComponent {
         }
     }
 
+    // Wechselt in einen Ordner; null steht für den Hauptordner.
     openFolder(id: number | null): void {
         this.currentFolderId = id;
         this.searchTerm = '';
@@ -124,6 +129,7 @@ export class AppComponent {
         this.cancelFolderForm();
     }
 
+    // Dasselbe Formular wird mit Ordnerdaten zum Bearbeiten und ohne Daten zum Erstellen geöffnet.
     showFolderForm(folder?: FolderItem): void {
         this.editingFolderId = folder?.id ?? null;
         this.folderName = folder?.name ?? '';
@@ -139,6 +145,7 @@ export class AppComponent {
         this.folderDescription = '';
     }
 
+    // Legt einen Ordner an oder speichert Änderungen am ausgewählten Ordner.
     async saveFolder(): Promise<void> {
         if (this.folderBusy || !this.folderName.trim() || !this.folderDescription.trim()) return;
         this.folderBusy = true;
@@ -165,6 +172,7 @@ export class AppComponent {
         }
     }
 
+    // Löscht den Ordner über die API und aktualisiert anschließend die Anzeige.
     async deleteFolder(folder: FolderItem): Promise<void> {
         if (this.folderBusy || !window.confirm(`Ordner "${folder.name}" mit allen Unterordnern und Dokumenten löschen?`)) return;
         this.folderBusy = true;
@@ -182,6 +190,7 @@ export class AppComponent {
         }
     }
 
+    // Öffnet das Dokumentformular zum Erstellen oder Bearbeiten.
     showDocumentForm(document?: DocumentItem): void {
         this.editingDocument = document ?? null;
         this.documentName = document?.name ?? '';
@@ -199,6 +208,7 @@ export class AppComponent {
         this.documentFileName = '';
     }
 
+    // Speichert Dokument-Metadaten; je nach Zustand wird POST oder PUT verwendet.
     async saveDocument(): Promise<void> {
         if (this.documentBusy || !this.documentName.trim() || !this.documentDescription.trim()
             || (!this.editingDocument && !this.documentFileName.trim())) return;
@@ -232,6 +242,7 @@ export class AppComponent {
         }
     }
 
+    // Löscht ein Dokument auf dem Server und lädt die sichtbaren Daten neu.
     async deleteDocument(document: DocumentItem): Promise<void> {
         if (this.documentBusy || !window.confirm(`Dokument "${document.name}" löschen?`)) return;
         this.documentBusy = true;
@@ -268,9 +279,10 @@ export class AppComponent {
         return '';
     }
 
+    // Prüft das Login-Formular, ruft den Login-Endpunkt auf und übernimmt das Token.
     async login(form: NgForm): Promise<void> {
-        if (this.authBusy) return;
-        if (form.invalid) {
+        if (this.authBusy) return;      //wenn ein login oder register schon läuft, dann abbrechen
+        if (form.invalid) {             //wenn das Formular nicht valide ist, dann alle Felder als touched markieren
             form.control.markAllAsTouched();
             return;
         }
@@ -290,6 +302,7 @@ export class AppComponent {
         }
     }
 
+    // Sendet die Registrierungsdaten; nach Erfolg wird die Person direkt angemeldet.
     async register(form: NgForm): Promise<void> {
         if (this.authBusy) return;
         if (form.invalid) {
@@ -318,6 +331,7 @@ export class AppComponent {
         }
     }
 
+    // Entfernt lokale Sitzungsdaten und kehrt zum Login zurück.
     logout(): void {
         this.token = '';
         this.documents = [];
@@ -333,6 +347,7 @@ export class AppComponent {
         this.showLogin();
     }
 
+    // Lädt das eigene Profil mit dem JWT aus dem Authorization-Header.
     async showProfile(): Promise<void> {
         if (!this.token) return;
         try {
@@ -351,6 +366,7 @@ export class AppComponent {
         this.error = '';
     }
 
+    // Macht aus der Dateiendung ein kurzes, lesbares Label.
     fileType(fileName: string): string {
         const extension = fileName.split('.').pop()?.toLowerCase();
         if (extension === 'pdf') return 'PDF';
@@ -361,6 +377,7 @@ export class AppComponent {
         return extension?.toUpperCase() || 'DATEI';
     }
 
+    // Formatiert eine Dateigröße aus Bytes in eine passende Einheit.
     formatFileSize(sizeBytes: number | null | undefined): string {
         if (sizeBytes == null || !Number.isFinite(sizeBytes) || sizeBytes < 0) return '';
         if (sizeBytes < 1024) return `${sizeBytes} Bytes`;
@@ -374,6 +391,7 @@ export class AppComponent {
         return `${new Intl.NumberFormat('de-DE', {maximumFractionDigits: 1}).format(size)} ${units[unit]}`;
     }
 
+    // Speichert das erhaltene Token und lädt die Daten für die Hauptansicht.
     private async openDocuments(token: string): Promise<void> {
         this.token = token;
         try {
@@ -386,6 +404,7 @@ export class AppComponent {
         }
     }
 
+    // Lädt Dokumente und Ordner parallel und legt beide Listen im Komponentenstatus ab.
     private async loadContent(): Promise<void> {
         const options = {headers: new HttpHeaders({Authorization: `Bearer ${this.token}`})};
         const [documents, folders] = await Promise.all([

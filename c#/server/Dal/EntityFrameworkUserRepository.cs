@@ -6,18 +6,21 @@ namespace Dal;
 
 public class EntityFrameworkUserRepository(AppDbContext dbContext) : IUserRepository
 {
+    // Sucht ohne Beachtung der Groß-/Kleinschreibung nach dem Benutzernamen.
     public async Task<User?> GetUserByUsernameAsync(string username)
     {
         var normalizedUsername = username.ToLowerInvariant();
         return await dbContext.Users.SingleOrDefaultAsync(u => u.Username.ToLower() == normalizedUsername);
     }
 
+    // Sucht eine E-Mail-Adresse unabhängig von Groß-/Kleinschreibung. 
     public Task<User?> GetUserByEmailAsync(string email)
     {
         var normalizedEmail = email.ToLowerInvariant();
         return dbContext.Users.SingleOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
     }
 
+    // Fügt einen Benutzer ein und übersetzt PostgreSQL-Duplikatfehler in eine eigene Exception.
     public async Task InsertUserAsync(User user)
     {
         try
@@ -32,6 +35,7 @@ public class EntityFrameworkUserRepository(AppDbContext dbContext) : IUserReposi
         }
     }
 
+    // Kopiert die änderbaren Werte auf den Datenbankeintrag und speichert sie.
     public async Task UpdateUserAsync(User user)
     {
         var existingUser = await GetUserByUsernameAsync(user.Username);

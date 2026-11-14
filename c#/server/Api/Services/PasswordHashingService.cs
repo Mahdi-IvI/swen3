@@ -2,6 +2,7 @@
 
 namespace Api.Services;
 
+// Hasht Passwörter vor dem Speichern und vergleicht spätere Login-Eingaben sicher mit dem Hash.
 public class PasswordHashingService : IPasswordHashingService
 {
     private const int SaltSize = 16; // 128 bit

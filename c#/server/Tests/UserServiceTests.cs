@@ -7,6 +7,7 @@ using NUnit.Framework;
 
 namespace Tests;
 
+// Prüft, wie der UserService mit gefundenen und fehlenden Benutzern umgeht.
 public class UserServiceTests
 {
     [Test]

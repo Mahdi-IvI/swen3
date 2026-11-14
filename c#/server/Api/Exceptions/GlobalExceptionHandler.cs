@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Exceptions;
 
+// Wandelt nicht lokal behandelte Exceptions in einheitliche HTTP-Fehlerantworten um.
 public class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger,
@@ -67,6 +68,7 @@ public class GlobalExceptionHandler(
         return statusCode < StatusCodes.Status500InternalServerError || environment.IsDevelopment();
     }
 
+    // Ordnet bekannte Fehler passenden HTTP-Statuscodes und kurzen Titeln zu.
     private static (int StatusCode, string Title) MapException(Exception exception)
     {
         return exception switch

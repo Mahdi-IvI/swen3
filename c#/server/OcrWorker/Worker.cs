@@ -8,6 +8,7 @@ namespace OcrWorker;
 
 public class Worker(IOptions<RabbitMqOptions> options, ILogger<Worker> logger) : BackgroundService
 {
+    // Verbindet sich mit RabbitMQ und wartet im Hintergrund auf Aufträge.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var settings = options.Value;
@@ -20,14 +21,20 @@ public class Worker(IOptions<RabbitMqOptions> options, ILogger<Worker> logger) :
         };
 
         await using var connection = await factory.CreateConnectionAsync(stoppingToken);
-        await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
+        await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(
+            publisherConfirmationsEnabled: true,
+            publisherConfirmationTrackingEnabled: true), cancellationToken: stoppingToken);
 
         await channel.QueueDeclareAsync(
             queue: settings.QueueName, durable: true, exclusive: false, autoDelete: false,
             cancellationToken: stoppingToken);
+        await channel.QueueDeclareAsync(
+            queue: settings.ResultQueueName, durable: true, exclusive: false, autoDelete: false,
+            cancellationToken: stoppingToken);
         await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 1, global: false,
             cancellationToken: stoppingToken);
 
+        // Bei jeder Nachricht werden Inhalt und Pflichtfelder geprüft, dann wird sie bestätigt.
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += async (_, delivery) =>
         {
@@ -51,10 +58,28 @@ public class Worker(IOptions<RabbitMqOptions> options, ILogger<Worker> logger) :
                 return;
             }
 
-            // Sprint 3: only log receipt. Actual OCR is added in the next sprint.
+            // Platzhalter für OCR: Bis zur Implementierung wird derselbe Auftrag zurückgesendet.
             logger.LogInformation(
                 "OCR placeholder received message {MessageId} for document {DocumentId} ({FileName}).",
                 message.MessageId, message.DocumentId, message.FileName);
+
+            var resultProperties = new BasicProperties
+            {
+                Persistent = true,
+                ContentType = "application/json",
+                MessageId = message.MessageId.ToString()
+            };
+            await channel.BasicPublishAsync(
+                exchange: "",
+                routingKey: settings.ResultQueueName,
+                mandatory: true,
+                basicProperties: resultProperties,
+                body: JsonSerializer.SerializeToUtf8Bytes(message, JsonSerializerOptions.Web),
+                cancellationToken: stoppingToken);
+
+            logger.LogInformation(
+                "Published placeholder OCR result {MessageId} for document {DocumentId} to {QueueName}.",
+                message.MessageId, message.DocumentId, settings.ResultQueueName);
 
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false,
                 cancellationToken: stoppingToken);

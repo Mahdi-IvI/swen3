@@ -11,6 +11,7 @@ public class DocumentService(
     IFolderRepository folderRepository,
     IDocumentMessagePublisher messagePublisher) : IDocumentService
 {
+    // Speichert das Dokument und stößt danach die weitere Verarbeitung über eine Nachricht an.
     public async Task<Document> InsertDocumentAsync(string username, Document newDocument)
     {
         newDocument.Username = username;
@@ -32,6 +33,7 @@ public class DocumentService(
         return newDocument;
     }
 
+    // Sucht ein Dokument nur im Bereich des angegebenen Benutzers.
     public async Task<Document> GetDocumentByIdAsync(string username, int documentId)
     {
         return await documentRepository.GetDocumentByIdAsync(username, documentId)
@@ -39,6 +41,7 @@ public class DocumentService(
                    $"Document with ID '{documentId}' not found for user '{username}'.");
     }
 
+    // Prüft den Zielordner und speichert Änderungen für dieses Dokument.
     public async Task<Document> UpdateDocumentAsync(string username, Document document)
     {
         document.Username = username;
@@ -57,6 +60,7 @@ public class DocumentService(
         return document;
     }
 
+    // Löscht das Dokument oder meldet, dass es für diesen Benutzer nicht existiert.
     public async Task RemoveDocumentAsync(string username, int documentId)
     {
         if (!await documentRepository.DeleteDocumentAsync(username, documentId))
@@ -65,6 +69,7 @@ public class DocumentService(
         }
     }
 
+    // Lädt die eigenen Dokumente und filtert bei Bedarf nach Name, Beschreibung oder Dateiname.
     public async Task<IEnumerable<Document>> FindMatchingDocumentsAsync(string username, string? searchText = null)
     {
         var documents = (await documentRepository.GetAllDocumentsAsync(username)).ToList();
@@ -93,6 +98,7 @@ public class DocumentService(
         return value.Contains(searchText, StringComparison.OrdinalIgnoreCase);
     }
 
+    // Verhindert, dass ein Dokument einem fremden oder nicht vorhandenen Ordner zugeordnet wird.
     private async Task ValidateFolderAsync(string username, int? folderId)
     {
         if (folderId is int id && await folderRepository.GetFolderByIdAsync(username, id) is null)

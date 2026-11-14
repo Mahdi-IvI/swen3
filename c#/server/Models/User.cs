@@ -1,5 +1,6 @@
 namespace Models;
 
+// Internes Benutzer-Modell; gespeichert wird ein Passwort-Hash statt des Klartextpassworts.
 public class User
 {
     public required int Id { get; set; }

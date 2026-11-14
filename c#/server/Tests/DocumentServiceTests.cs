@@ -9,6 +9,7 @@ using NUnit.Framework;
 
 namespace Tests;
 
+// Prüft Dokumentregeln wie Eigentümerschaft, Duplikate, Ordner und Nachrichtenversand.
 public class DocumentServiceTests
 {
     [Test]

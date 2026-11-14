@@ -1,5 +1,6 @@
 namespace Bll.@new.Exceptions;
 
+// Fachlicher Fehler: das angefragte Benutzerkonto wurde nicht gefunden.
 public class UserNotFoundException : Exception
 {
     public UserNotFoundException()

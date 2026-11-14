@@ -1,5 +1,6 @@
 namespace Bll.@new.Exceptions;
 
+// Fachlicher Fehler: der angefragte Ordner wurde nicht gefunden.
 public class FolderNotFoundException : Exception
 {
     public FolderNotFoundException()

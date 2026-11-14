@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 
+/* Grundfarben und Schriftarten der gesamten Oberfläche. */
 :root {
   color-scheme: light;
   font-family: 'DM Sans', sans-serif;
@@ -21,6 +22,7 @@ body {
 
 .page-shell { width: min(1120px, calc(100% - 48px)); margin: 0 auto !important; }
 
+/* Zentrierte Karte für Login und Registrierung. */
 .auth-layout { display: grid; min-height: 100vh; max-width: none !important; margin: 0 !important; place-items: center; }
 .auth-card { width: min(100%, 420px); padding: 36px; border: 1px solid #e3eae7; border-radius: 20px; background: #fff; box-shadow: 0 18px 50px #234e3d12; }
 .auth-title { margin: 0 0 22px; font: 700 25px 'Manrope', sans-serif; letter-spacing: -.03em; }
@@ -39,6 +41,7 @@ button:hover { transform: translateY(-1px); }
 .field-error { margin: 6px 0 0; color: #a33e38; font-size: 13px; }
 input[aria-invalid="true"] { border-color: #a33e38; }
 
+/* Layout und Karten für Profil, Dokumentdetails und Dokumentliste. */
 .documents-page { padding: 54px 0 72px; margin: 0 !important; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
 .header-actions { display: flex; align-items: center; gap: 10px; }
@@ -56,6 +59,7 @@ h1 { margin: 0; font: 700 32px 'Manrope', sans-serif; letter-spacing: -.04em; }
 .document-properties dt { margin-top: 20px; color: #78868b; font-size: 13px; }
 .document-properties dt:first-child { margin-top: 0; }
 .document-properties dd { margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Suchleiste und Aktionsknöpfe oberhalb der Listen. */
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid #e5ece9; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px #234e3d08; }
 .search-box { display: flex; flex: 1; align-items: center; gap: 12px; max-width: 420px; color: #78868b; font-size: 13px; font-weight: 600; }
 .search-box input { background: #f8faf9; }
@@ -77,12 +81,14 @@ h1 { margin: 0; font: 700 32px 'Manrope', sans-serif; letter-spacing: -.04em; }
 .document-folder { padding: 6px 9px; border-radius: 20px; background: #f3f6f5; white-space: nowrap; }
 .empty-state { display: grid; min-height: 180px; margin-top: 16px; place-items: center; border: 1px dashed #d3dfda; border-radius: 14px; background: #ffffff9c; color: #78868b; }
 .folder-navigation { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
+/* Modale Fenster mit Formularen zum Erstellen und Bearbeiten. */
 .editor-dialog { width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid #e5ece9; border-radius: 14px; background: white; color: #192b36; box-shadow: 0 18px 50px #234e3d30; }
 .editor-dialog::backdrop { background: #192b3680; }
 .editor-form { display: grid; gap: 12px; }
 .editor-form h2 { margin: 0 0 8px; font: 700 22px 'Manrope', sans-serif; }
 .folder-open { flex: 1; margin: 0; text-align: left; overflow-wrap: anywhere; }
 button:disabled { opacity: .6; cursor: default; transform: none; }
+/* Auf schmalen Bildschirmen werden Kopfzeile und Dokumentzeilen umgebrochen. */
 @media (max-width: 600px) {
   .page-header { align-items: flex-start; flex-direction: column; gap: 16px; }
   .header-actions { flex-wrap: wrap; }

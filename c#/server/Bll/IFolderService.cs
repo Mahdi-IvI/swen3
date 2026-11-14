@@ -2,6 +2,7 @@ using Models;
 
 namespace Bll.@new;
 
+// Vertrag für Regeln und Abläufe rund um Ordner.
 public interface IFolderService
 {
     Task<IEnumerable<Folder>> GetAllFoldersAsync(string username);

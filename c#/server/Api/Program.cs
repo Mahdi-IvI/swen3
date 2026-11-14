@@ -13,6 +13,7 @@ using Microsoft.OpenApi;
 using Models.Messaging;
 
 
+// Erstellt den Webserver und liest Einstellungen aus Dateien und Umgebungsvariablen.
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration
@@ -34,7 +35,9 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 builder.Services.AddScoped<IDocumentMessagePublisher, RabbitMqDocumentMessagePublisher>();
+builder.Services.AddHostedService<RabbitMqResultConsumer>();
 
+// Registriert Services und Repositories, die ASP.NET später per Konstruktor bereitstellt.
 builder.Services.AddScoped<IPasswordHashingService, PasswordHashingService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -61,6 +64,7 @@ builder.Services.AddAutoMapper(cfg =>
 builder.Services.AddControllers();
 builder.Services.AddCors();
 
+// Prüft JWTs, die geschützte Endpunkte im Authorization-Header erwarten.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -102,6 +106,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// Ab hier wird die Reihenfolge der Verarbeitung eingehender HTTP-Anfragen festgelegt.
 var app = builder.Build();
 
 
@@ -121,6 +126,7 @@ if (app.Environment.IsDevelopment())
             .AllowAnyHeader();
     });
 
+    // In der Entwicklung wird die Datenbank angelegt und bei Bedarf ein Test-Admin erstellt.
     using var scope = app.Services.CreateScope();
     var services = scope.ServiceProvider;
 
@@ -143,6 +149,7 @@ if (app.Environment.IsDevelopment())
     }
 }
 
+// Middleware verarbeitet Fehler, statische Frontend-Dateien und Authentifizierung.
 app.UseExceptionHandler();
 
 app.UseDefaultFiles(); // serves wwwroot/index.html at root /

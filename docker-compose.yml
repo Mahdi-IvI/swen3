@@ -1,4 +1,5 @@
 services:
+  # Webserver für Angular; leitet /api-Anfragen an den API-Dienst.
   frontend:
     build:
       context: ./frontend
@@ -8,6 +9,7 @@ services:
     depends_on:
       - api
 
+  # ASP.NET-Backend mit Verbindung zur PostgreSQL-Datenbank.
   api:
     build:
       context: ./c#/server
@@ -56,6 +58,7 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  # Datenbank für Benutzer, Ordner und Dokument-Metadaten.
   postgres:
     image: postgres:15
     container_name: dsm_postgres

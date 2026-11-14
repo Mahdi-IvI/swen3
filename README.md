@@ -69,6 +69,6 @@ Document and folder requests require `Authorization: Bearer <token>`. A folder c
 
 RabbitMQ and placeholder OCR worker
 
-After a document is saved, the API publishes a JSON message with `messageId`, `documentId` and `fileName` to the durable `ocr-jobs` queue through RabbitMQ's default exchange. The worker logs receipt and acknowledges the message manually. Actual file upload, file storage and OCR are added in a later sprint.
+After a document is saved, the API publishes a JSON message with `messageId`, `documentId` and `fileName` to the durable `ocr-jobs` queue through RabbitMQ's default exchange. The OCR worker currently acts as a placeholder: it republishes the same fields to the durable `ocr-results` queue, then acknowledges the job. The API consumes and logs the result, then acknowledges it. OCR text extraction and persistence of OCR text are not implemented yet.
 
 RabbitMQ's management UI is at `http://localhost:15672` (development login: `dsmuser` / `dsmpassword`). API and worker settings can be overridden with `RabbitMQ__HostName`, `RabbitMQ__Port`, `RabbitMQ__UserName`, `RabbitMQ__Password` and `RabbitMQ__QueueName`. Defaults connect to `localhost:5672`; Compose sets the host to `rabbitmq`.

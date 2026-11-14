@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Api.DTOs;
 
+// Profilantwort ohne Passwortdaten, die das Backend an das Frontend zurückgibt.
 public class UserProfileDto
 {
     [Required]
@@ -18,6 +19,7 @@ public class UserProfileDto
     public required string Email { get; set; }
 }
 
+// Erlaubte Werte zum Ändern des Profils; Passwort bleibt optional.
 public class UpdateProfileDto
 {
     [Required]

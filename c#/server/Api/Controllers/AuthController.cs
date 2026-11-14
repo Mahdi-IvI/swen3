@@ -12,6 +12,7 @@ namespace Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+// Endpunkte für Login/Registrierung und das eigene Benutzerprofil.
 public class AuthController(
     ITokenService tokenService,
     IUserService userService,
@@ -21,6 +22,7 @@ public class AuthController(
 {
     [AllowAnonymous]
     [HttpPost("login")]
+    // Prüft Zugangsdaten und gibt bei Erfolg ein JWT zurück.
     public async Task<ActionResult<TokenDto>> Login([FromBody] CredentialsDto credentials)
     {
         try
@@ -41,6 +43,7 @@ public class AuthController(
 
     [AllowAnonymous]
     [HttpPost("register")]
+    // Hasht das Passwort, legt den Benutzer an und meldet ihn direkt an.
     public async Task<ActionResult<TokenDto>> Register([FromBody] RegisterDto registration)
     {
         var hashedPassword = passwordHashingService.Hash(registration.Password);
@@ -64,6 +67,7 @@ public class AuthController(
 
     [Authorize]
     [HttpGet("me")]
+    // Liefert das Profil der Person, die durch das JWT identifiziert wurde.
     public async Task<ActionResult<UserProfileDto>> GetCurrentUser()
     {
         var username = GetUsername();
@@ -85,6 +89,7 @@ public class AuthController(
 
     [Authorize]
     [HttpPut("me")]
+    // Ändert Profilnamen und optional das Passwort des angemeldeten Benutzers.
     public async Task<ActionResult<UserProfileDto>> UpdateCurrentUser([FromBody] UpdateProfileDto profile)
     {
         var username = GetUsername();
@@ -112,11 +117,13 @@ public class AuthController(
         }
     }
 
+    // Verpackt ein neu erzeugtes Token in das Antwortformat der API.
     private TokenDto CreateTokenDto(User user)
     {
         return new TokenDto { Token = tokenService.GenerateToken(user) };
     }
 
+    // Liest den Benutzernamen aus den geprüften Anmeldedaten des Requests.
     private string? GetUsername()
     {
         return User.FindFirstValue(ClaimTypes.Name);

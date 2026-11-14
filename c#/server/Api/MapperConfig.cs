@@ -4,6 +4,7 @@ using Models;
 
 namespace Api;
 
+// Beschreibt, wie interne Datenmodelle in API-DTOs umgewandelt werden und zurück.
 public class MapperConfig : Profile
 {
     public MapperConfig()

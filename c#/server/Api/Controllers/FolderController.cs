@@ -14,10 +14,12 @@ using Microsoft.AspNetCore.Mvc;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
+// HTTP-Schnittstelle zum Auflisten, Erstellen, Ändern und Löschen von Ordnern.
 public class FoldersController(IFolderService folderService, ILogger<FoldersController> logger, IMapper mapper)
     : ControllerBase
 {
     [HttpGet]
+    // Gibt die Ordner des angemeldeten Benutzers zurück.
     public async Task<ActionResult<IEnumerable<FolderDto>>> GetAll()
     {
         var username = GetUsername();
@@ -32,6 +34,7 @@ public class FoldersController(IFolderService folderService, ILogger<FoldersCont
     }
 
     [HttpGet("{id:int}")]
+    // Lädt einen einzelnen eigenen Ordner.
     public async Task<ActionResult<FolderDto>> GetById(int id)
     {
         var username = GetUsername();
@@ -51,6 +54,7 @@ public class FoldersController(IFolderService folderService, ILogger<FoldersCont
     }
 
     [HttpPost]
+    // Erstellt einen Ordner; die Eigentümerkennung kommt aus dem JWT, nicht aus dem Body.
     public async Task<ActionResult<FolderDto>> Insert([FromBody] FolderDto folderDto)
     {
         var username = GetUsername();
@@ -83,6 +87,7 @@ public class FoldersController(IFolderService folderService, ILogger<FoldersCont
     }
 
     [HttpPut("{id:int}")]
+    // Aktualisiert einen Ordner und prüft, dass Pfad-ID und Body-ID nicht widersprechen.
     public async Task<ActionResult<FolderDto>> Update(int id, [FromBody] FolderDto folderDto)
     {
         var username = GetUsername();
@@ -116,6 +121,7 @@ public class FoldersController(IFolderService folderService, ILogger<FoldersCont
     }
 
     [HttpDelete("{id:int}")]
+    // Löscht einen eigenen Ordner.
     public async Task<ActionResult> Delete(int id)
     {
         var username = GetUsername();

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Api.DTOs;
 
+// Daten, die das Frontend beim Erstellen eines neuen Kontos sendet.
 public class RegisterDto
 {
     [Required]
