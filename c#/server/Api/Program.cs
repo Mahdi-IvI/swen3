@@ -3,9 +3,11 @@ using Api;
 using Api.Exceptions;
 using Api.Messaging;
 using Api.Services;
+using Api.Search;
 using Api.Storage;
 using Bll.@new;
 using Bll.@new.Messaging;
+using Bll.@new.Search;
 using Dal;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +40,15 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 builder.Services.AddScoped<IDocumentMessagePublisher, RabbitMqDocumentMessagePublisher>();
 builder.Services.AddHostedService<RabbitMqResultConsumer>();
+
+var elasticsearchSection = builder.Configuration.GetSection("Elasticsearch");
+builder.Services.Configure<ElasticsearchOptions>(elasticsearchSection);
+builder.Services.AddHttpClient<IDocumentSearchIndex, ElasticsearchDocumentSearchIndex>((provider, client) =>
+{
+    var settings = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ElasticsearchOptions>>().Value;
+    client.BaseAddress = new Uri(settings.Endpoint);
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
 
 var minioOptions = builder.Configuration.GetSection("MinIO").Get<MinioOptions>()
                    ?? throw new InvalidOperationException("MinIO settings are required.");
@@ -139,6 +150,8 @@ if (app.Environment.IsDevelopment())
     context.Database.EnsureCreated();
     context.Database.ExecuteSqlRaw(
         "ALTER TABLE \"Documents\" ADD COLUMN IF NOT EXISTS \"ObjectKey\" text NULL;");
+    context.Database.ExecuteSqlRaw(
+        "ALTER TABLE \"Documents\" ADD COLUMN IF NOT EXISTS \"OcrText\" text NULL;");
 
     if (!context.Users.Any(user => user.Username == "admin"))
     {
@@ -153,6 +166,31 @@ if (app.Environment.IsDevelopment())
             HashedPassword = passwordHashingService.Hash("admin123")
         });
         context.SaveChanges();
+    }
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    var searchIndex = scope.ServiceProvider.GetRequiredService<IDocumentSearchIndex>();
+    var initialized = false;
+    for (var attempt = 0; attempt < 30 && !initialized; attempt++)
+    {
+        try
+        {
+            await searchIndex.EnsureIndexAsync();
+            initialized = true;
+        }
+        catch (HttpRequestException) when (attempt < 29)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var existingDocuments = await dbContext.Documents.AsNoTracking().ToListAsync();
+    foreach (var document in existingDocuments)
+    {
+        await searchIndex.IndexAsync(document);
     }
 }
 

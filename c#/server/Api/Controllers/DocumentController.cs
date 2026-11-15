@@ -1,6 +1,7 @@
 using Api.DTOs;
 using AutoMapper;
 using Api.Storage;
+using Api.Validation;
 using Bll.@new;
 using Bll.@new.Exceptions;
 using Models;
@@ -23,6 +24,9 @@ public class DocumentsController(
     IMapper mapper)
     : ControllerBase
 {
+    private const long MaxUploadBytes = 15L * 1024 * 1024;
+    private const long MaxUploadRequestBytes = 16L * 1024 * 1024;
+
     [HttpGet]
     // Gibt nur Dokumente des angemeldeten Benutzers zurück.
     public async Task<ActionResult<IEnumerable<DocumentDto>>> GetAll()
@@ -109,8 +113,8 @@ public class DocumentsController(
 
     [HttpPost("upload")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(26 * 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 26 * 1024 * 1024)]
+    [RequestSizeLimit(MaxUploadRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadRequestBytes)]
     public async Task<ActionResult<DocumentDto>> Upload(
         [FromForm] DocumentUploadRequest request,
         CancellationToken cancellationToken)
@@ -121,15 +125,25 @@ public class DocumentsController(
             return Unauthorized();
         }
 
-        if (request.File.Length is <= 0 or > 25 * 1024 * 1024)
+        if (request.File.Length is <= 0 or > MaxUploadBytes)
         {
-            return BadRequest("File must be between 1 byte and 25 MB.");
+            return BadRequest("File must be between 1 byte and 15 MB.");
         }
 
         var fileName = request.File.FileName.Replace('\\', '/').Split('/').Last();
         if (string.IsNullOrWhiteSpace(fileName))
         {
             return BadRequest("File name is required.");
+        }
+
+        await using var uploadedStream = request.File.OpenReadStream();
+        await using var fileBuffer = new MemoryStream();
+        await uploadedStream.CopyToAsync(fileBuffer, cancellationToken);
+        var fileContents = fileBuffer.ToArray();
+        var validationError = DocumentFileValidator.Validate(fileName, fileContents);
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
         }
 
         var objectKey = $"{Guid.NewGuid():N}{Path.GetExtension(fileName)}";
@@ -148,11 +162,9 @@ public class DocumentsController(
 
         try
         {
-            await using var stream = request.File.OpenReadStream();
+            await using var stream = new MemoryStream(fileContents, writable: false);
             await objectStore.UploadAsync(objectKey, stream, request.File.Length,
-                string.IsNullOrWhiteSpace(request.File.ContentType)
-                    ? "application/octet-stream"
-                    : request.File.ContentType,
+                DocumentFileValidator.GetContentType(fileName),
                 cancellationToken);
             objectUploaded = true;
 

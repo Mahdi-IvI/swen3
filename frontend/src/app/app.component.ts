@@ -32,7 +32,8 @@ interface UserProfile {
     lastName: string;
 }
 
-const maxUploadBytes = 25 * 1024 * 1024;
+const maxUploadBytes = 15 * 1024 * 1024;
+const allowedUploadExtensions = new Set(['.pdf', '.docx', '.xlsx', '.pptx', '.txt']);
 
 type Screen = 'login' | 'register' | 'documents' | 'document-detail' | 'profile';
 
@@ -58,6 +59,9 @@ export class AppComponent {
     error = '';
     authBusy = false;
     documents: DocumentItem[] = [];
+    searchResults: DocumentItem[] | null = null;
+    searchBusy = false;
+    searchError = '';
     selectedDocument: DocumentItem | null = null;
     detailBusy = false;
     folders: FolderItem[] = [];
@@ -74,18 +78,46 @@ export class AppComponent {
     documentBusy = false;
     profile: UserProfile | null = null;
     searchTerm = '';
+    private searchRequestId = 0;
 
     constructor(private readonly http: HttpClient) {
     }
 
     // Getter berechnen, welche Elemente im aktuell geöffneten Ordner angezeigt werden.
     get filteredDocuments(): DocumentItem[] {
-        const term = this.searchTerm.trim().toLocaleLowerCase('de');
-        const documents = this.documents.filter((document) => document.containingFolder === this.currentFolderId);
-        if (!term) return documents;
-        return documents.filter((document) =>
-            `${document.name} ${document.description} ${document.fileName}`.toLocaleLowerCase('de').includes(term)
-        );
+        const documents = this.searchTerm.trim() ? this.searchResults ?? [] : this.documents;
+        return documents.filter((document) => document.containingFolder === this.currentFolderId);
+    }
+
+    async searchDocuments(searchTerm: string): Promise<void> {
+        this.searchTerm = searchTerm;
+        const requestId = ++this.searchRequestId;
+        const term = searchTerm.trim();
+        this.searchResults = null;
+        this.searchError = '';
+
+        if (!term) {
+            this.searchBusy = false;
+            return;
+        }
+
+        this.searchBusy = true;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        if (requestId !== this.searchRequestId) return;
+
+        try {
+            const options = {
+                headers: new HttpHeaders({Authorization: `Bearer ${this.token}`}),
+                params: {term}
+            };
+            const results = await firstValueFrom(this.http.get<DocumentItem[]>(
+                `${this.apiUrl}/documents/search`, options));
+            if (requestId === this.searchRequestId) this.searchResults = results;
+        } catch {
+            if (requestId === this.searchRequestId) this.searchError = 'Suche fehlgeschlagen.';
+        } finally {
+            if (requestId === this.searchRequestId) this.searchBusy = false;
+        }
     }
 
     get visibleFolders(): FolderItem[] {
@@ -128,7 +160,7 @@ export class AppComponent {
     // Wechselt in einen Ordner; null steht für den Hauptordner.
     openFolder(id: number | null): void {
         this.currentFolderId = id;
-        this.searchTerm = '';
+        this.searchDocuments('');
         this.error = '';
         this.cancelFolderForm();
     }
@@ -214,7 +246,15 @@ export class AppComponent {
         if (file && file.size > maxUploadBytes) {
             input.value = '';
             this.selectedFile = null;
-            this.error = 'Die Datei darf höchstens 25 MB groß sein.';
+            this.error = 'Die Datei darf höchstens 15 MB groß sein.';
+            return;
+        }
+
+        const extension = file?.name.slice(file.name.lastIndexOf('.')).toLowerCase() ?? '';
+        if (file && !allowedUploadExtensions.has(extension)) {
+            input.value = '';
+            this.selectedFile = null;
+            this.error = 'Erlaubt sind nur PDF-, Word-, Excel-, PowerPoint- und TXT-Dateien.';
             return;
         }
 
@@ -281,8 +321,10 @@ export class AppComponent {
                 ? [...this.documents, saved]
                 : this.documents.map((item) => item.id === saved.id ? saved : item);
             if (isNew) {
-                this.searchTerm = '';
                 this.currentFolderId = saved.containingFolder;
+                void this.searchDocuments('');
+            } else if (this.searchTerm.trim()) {
+                void this.searchDocuments(this.searchTerm);
             }
             this.cancelDocumentForm();
         } catch (error) {
@@ -294,7 +336,9 @@ export class AppComponent {
                     : status === 404
                         ? 'Der ausgewählte Ordner wurde nicht gefunden.'
                         : status === 413
-                            ? 'Die Datei darf höchstens 25 MB groß sein.'
+                            ? 'Die Datei darf höchstens 15 MB groß sein.'
+                        : status === 400 && error instanceof HttpErrorResponse && typeof error.error === 'string'
+                            ? error.error
                             : 'Dokument konnte nicht gespeichert werden.';
         } finally {
             this.documentBusy = false;
@@ -311,6 +355,7 @@ export class AppComponent {
                 headers: new HttpHeaders({Authorization: `Bearer ${this.token}`})
             }));
             this.documents = this.documents.filter((item) => item.id !== document.id);
+            this.searchResults = this.searchResults?.filter((item) => item.id !== document.id) ?? null;
         } catch {
             this.error = 'Dokument konnte nicht gelöscht werden.';
         } finally {
@@ -394,6 +439,10 @@ export class AppComponent {
     logout(): void {
         this.token = '';
         this.documents = [];
+        this.searchResults = null;
+        this.searchRequestId++;
+        this.searchBusy = false;
+        this.searchError = '';
         this.selectedDocument = null;
         this.folders = [];
         this.currentFolderId = null;

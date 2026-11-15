@@ -129,6 +129,7 @@
                 <div class="toolbar">
                     <label class="search-box"><span aria-hidden="true">Suche</span><input type="search" name="search"
                                                                                           [(ngModel)]="searchTerm"
+                                                                                          (ngModelChange)="searchDocuments($event)"
                                                                                           aria-label="Dateien durchsuchen"
                                                                                           placeholder="Dateien durchsuchen"></label>
                     <div class="toolbar-actions">
@@ -164,7 +165,9 @@
                         </div>
                     </article>
                 </div>
-                <div class="document-list" *ngIf="filteredDocuments.length; else emptyDocuments">
+                <p class="error-message" *ngIf="searchError" role="alert">{{ searchError }}</p>
+                <div class="empty-state" *ngIf="searchBusy"><p>Suche läuft…</p></div>
+                <div class="document-list" *ngIf="filteredDocuments.length">
                     <article class="document-row" *ngFor="let document of filteredDocuments"><span class="file-icon"
                                                                                                    [ngClass]="'type-' + fileType(document.fileName).toLowerCase()">{{ fileType(document.fileName) }}</span>
                         <div class="document-details">
@@ -187,9 +190,9 @@
                         </div>
                     </article>
                 </div>
-                <ng-template #emptyDocuments>
-                    <div class="empty-state"><p>{{ searchTerm ? 'Keine Treffer' : 'Keine Dateien vorhanden' }}</p></div>
-                </ng-template>
+                <div class="empty-state" *ngIf="!searchBusy && !filteredDocuments.length">
+                    <p>{{ searchTerm ? 'Keine Treffer' : 'Keine Dateien vorhanden' }}</p>
+                </div>
             </ng-container>
         </section>
     </ng-template>
@@ -235,9 +238,10 @@
                 </select>
                 <label for="document-file">Datei</label>
                 <input #documentFileInput id="document-file" name="documentFile" type="file" required
+                       accept=".pdf,.docx,.xlsx,.pptx,.txt"
                        (change)="selectDocumentFile($event)" [disabled]="documentBusy" aria-describedby="document-file-help">
                 <small id="document-file-help">
-                    {{ selectedFile ? formatFileSize(selectedFile.size) + ' ausgewählt · maximal 25 MB' : 'Maximal 25 MB.' }}
+                    {{ selectedFile ? formatFileSize(selectedFile.size) + ' ausgewählt · maximal 15 MB' : 'PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) oder TXT · maximal 15 MB.' }}
                 </small>
             </ng-container>
             <p class="error-message" *ngIf="error" role="alert">{{ error }}</p>

@@ -51,7 +51,7 @@ public class Worker(
                 message = JsonSerializer.Deserialize<ProcessDocumentMessage>(
                     delivery.Body.Span, JsonSerializerOptions.Web);
                 if (message is null || message.MessageId == Guid.Empty || message.DocumentId <= 0
-                    || string.IsNullOrWhiteSpace(message.FileName))
+                    || string.IsNullOrWhiteSpace(message.FileName) || string.IsNullOrWhiteSpace(message.Username))
                 {
                     throw new JsonException("Invalid document processing message.");
                 }
@@ -65,43 +65,53 @@ public class Worker(
                 return;
             }
 
-            // Platzhalter für OCR: Bis zur Implementierung wird derselbe Auftrag zurückgesendet.
-            if (!string.IsNullOrWhiteSpace(message.ObjectKey))
+            if (string.IsNullOrWhiteSpace(message.ObjectKey))
             {
-                await using var fileContents = new MemoryStream();
+                logger.LogWarning("Document {DocumentId} has no stored object key.", message.DocumentId);
+                await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false,
+                    cancellationToken: stoppingToken);
+                return;
+            }
+
+            byte[] fileContents;
+            try
+            {
+                await using var stream = new MemoryStream();
                 var getObjectArgs = new GetObjectArgs()
                     .WithBucket(minioOptions.Value.Bucket)
                     .WithObject(message.ObjectKey)
-                    .WithCallbackStream(stream => stream.CopyToAsync(fileContents, stoppingToken));
-
-                try
-                {
-                    await minioClient.GetObjectAsync(getObjectArgs, stoppingToken);
-                }
-                catch (Exception exception)
-                {
-                    logger.LogError(exception,
-                        "Could not download object {ObjectKey} for document {DocumentId}; requeuing OCR job.",
-                        message.ObjectKey, message.DocumentId);
-                    await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: true,
-                        cancellationToken: stoppingToken);
-                    return;
-                }
-
-                logger.LogInformation(
-                    "Loaded {FileSizeBytes} bytes for document {DocumentId} from object {ObjectKey}.",
-                    fileContents.Length, message.DocumentId, message.ObjectKey);
+                    .WithCallbackStream(content => content.CopyToAsync(stream, stoppingToken));
+                await minioClient.GetObjectAsync(getObjectArgs, stoppingToken);
+                fileContents = stream.ToArray();
             }
-            else
+            catch (Exception exception)
             {
-                logger.LogInformation(
-                    "Document {DocumentId} has no stored file object yet; skipping file download.",
-                    message.DocumentId);
+                logger.LogError(exception,
+                    "Could not download object {ObjectKey} for document {DocumentId}; requeuing OCR job.",
+                    message.ObjectKey, message.DocumentId);
+                await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: true,
+                    cancellationToken: stoppingToken);
+                return;
             }
 
-            logger.LogInformation(
-                "OCR placeholder received message {MessageId} for document {DocumentId} ({FileName}).",
-                message.MessageId, message.DocumentId, message.FileName);
+            string? extractedText = null;
+            string? error = null;
+            try
+            {
+                extractedText = await new OcrProcessor().ExtractTextAsync(
+                    message.FileName, fileContents, stoppingToken);
+            }
+            catch (NotSupportedException exception)
+            {
+                error = exception.Message;
+            }
+            catch (InvalidDataException exception)
+            {
+                error = exception.Message;
+            }
+
+            var result = new OcrResultMessage(message.MessageId, message.DocumentId, message.FileName,
+                message.Username!, error is null, extractedText, error);
 
             var resultProperties = new BasicProperties
             {
@@ -114,12 +124,12 @@ public class Worker(
                 routingKey: settings.ResultQueueName,
                 mandatory: true,
                 basicProperties: resultProperties,
-                body: JsonSerializer.SerializeToUtf8Bytes(message, JsonSerializerOptions.Web),
+                body: JsonSerializer.SerializeToUtf8Bytes(result, JsonSerializerOptions.Web),
                 cancellationToken: stoppingToken);
 
             logger.LogInformation(
-                "Published placeholder OCR result {MessageId} for document {DocumentId} to {QueueName}.",
-                message.MessageId, message.DocumentId, settings.ResultQueueName);
+                "Published OCR result {MessageId} for document {DocumentId} to {QueueName}; succeeded: {Succeeded}.",
+                message.MessageId, message.DocumentId, settings.ResultQueueName, error is null);
 
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false,
                 cancellationToken: stoppingToken);

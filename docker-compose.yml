@@ -24,6 +24,8 @@ services:
       MinIO__SecretKey: "${MINIO_ROOT_PASSWORD}"
       MinIO__Bucket: documents
       MinIO__UseSSL: "false"
+      Elasticsearch__Endpoint: http://elasticsearch:9200
+      Elasticsearch__IndexName: documents
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=dsm;Username=dsmuser;Password=dsmpassword
       Jwt__SecretKey: "${JWT_SECRET}"
     ports:
@@ -35,6 +37,8 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+      elasticsearch:
+        condition: service_started
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -81,6 +85,17 @@ services:
     environment:
       MC_HOST_local: "http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@minio:9000"
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+
   ocr-worker:
     build:
       context: ./c#/server
@@ -126,3 +141,4 @@ volumes:
   dsm_data:
   rabbitmq_data:
   minio_data:
+  elasticsearch_data:

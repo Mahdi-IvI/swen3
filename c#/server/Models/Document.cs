@@ -13,5 +13,6 @@ public class Document
     public long? SizeBytes { get; set; }
     public string? ObjectKey { get; set; }
     [NotMapped] public string Summery { get; set; } = string.Empty;
+    public string? OcrText { get; set; }
     public int? ContainingFolder { get; set; }
 }

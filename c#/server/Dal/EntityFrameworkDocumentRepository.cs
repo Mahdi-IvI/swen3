@@ -12,6 +12,16 @@ public class EntityFrameworkDocumentRepository(AppDbContext dbContext) : IDocume
         return await dbContext.Documents.AsNoTracking().Where(f => f.Username == username).ToListAsync();
     }
 
+    public async Task<IEnumerable<Document>> GetDocumentsByIdsAsync(string username, IReadOnlyList<int> documentIds)
+    {
+        if (documentIds.Count == 0) return [];
+        var documents = await dbContext.Documents.AsNoTracking()
+            .Where(document => document.Username == username && documentIds.Contains(document.Id))
+            .ToListAsync();
+        var byId = documents.ToDictionary(document => document.Id);
+        return documentIds.Where(byId.ContainsKey).Select(id => byId[id]).ToArray();
+    }
+
     public async Task<Document?> GetDocumentByIdAsync(string username, int documentId)
     {
         return await dbContext.Documents.SingleOrDefaultAsync(f => f.Username == username && f.Id == documentId);
@@ -32,6 +42,18 @@ public class EntityFrameworkDocumentRepository(AppDbContext dbContext) : IDocume
             dbContext.ChangeTracker.Clear();
             throw new DuplicateKeyException($"Document with ID '{document.Id}' already exists", e);
         }
+    }
+
+    public async Task SaveExtractedTextAsync(string username, int documentId, string extractedText)
+    {
+        var document = await GetDocumentByIdAsync(username, documentId);
+        if (document is null)
+        {
+            throw new KeyNotFoundException($"Document with Id '{documentId}' for user '{username}' not found.");
+        }
+
+        document.OcrText = extractedText;
+        await dbContext.SaveChangesAsync();
     }
 
     public async Task UpdateDocumentAsync(string username, Document document)
