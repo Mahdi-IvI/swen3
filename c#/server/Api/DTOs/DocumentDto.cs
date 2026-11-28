@@ -15,5 +15,7 @@ public class DocumentDto
 
     public long? SizeBytes { get; set; }
 
+    public string? Summary { get; set; }
+
     public int? ContainingFolder { get; set; }
 }

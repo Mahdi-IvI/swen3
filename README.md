@@ -13,7 +13,7 @@ Team project for the Software Engineering 3 course.
 - .NET SDK 10
 - Docker with Docker Compose
 
-Docker Compose runs the frontend, API, PostgreSQL, RabbitMQ, MinIO, Elasticsearch, an OCR worker and an indexing worker together. The frontend is available on host port **4200**, the API on host port **5176**, PostgreSQL on host port **5433**, the RabbitMQ management UI on **15672**, and the MinIO console on **9001**. Port 80 remains available for other local services such as PNW.
+Docker Compose runs the frontend, API, PostgreSQL, RabbitMQ, MinIO, Elasticsearch, and the OCR, indexing and GenAI workers. The frontend is available on host port **4200**, the API on host port **5176**, PostgreSQL on host port **5433**, the RabbitMQ management UI on **15672**, and the MinIO console on **9001**. Port 80 remains available for other local services such as PNW.
 
 In Development mode, the API creates a demo account on startup if it does not already exist: **admin** / **admin123**. 
 
@@ -78,7 +78,7 @@ The processing flow is:
 
 1. The frontend uploads a PDF to `POST /api/documents/upload`.
 2. The API stores the file in MinIO and its metadata in PostgreSQL, then publishes a persistent job to `ocr-jobs`.
-3. The OCR worker downloads the original file from MinIO, renders PDF pages with Poppler and extracts text using Tesseract (German and English). It publishes the text to `ocr-results`.
+3. The OCR worker downloads the original file from MinIO, renders PDF pages with Poppler and extracts text using Tesseract (German and English). It publishes the result to a RabbitMQ exchange, which sends a copy to `ocr-results` and `summary-jobs`.
 4. The separate indexing worker consumes the result, saves `OcrText` in PostgreSQL and indexes the document in Elasticsearch.
 5. The frontend calls `GET /api/documents/search?term=...`. Elasticsearch searches names, descriptions, filenames and OCR text, including fuzzy matching. Results are limited to the logged-in user and the UI displays the current folder.
 
@@ -90,7 +90,7 @@ RabbitMQ management is at `http://localhost:15672` (development login: `dsmuser`
 
 Uploaded files are stored in MinIO's persistent `documents` bucket. The console is at `http://localhost:9001`, using the credentials from `.env`. Compose uses the Silo fork of MinIO. Uploads are limited to **15 MB**. PDF and DOCX support text extraction; XLSX, PPTX and TXT can be stored but currently do not support extraction.
 
-Development startup creates the database and adds `ObjectKey` and `OcrText` to existing document tables. SQL scripts for existing databases are in `docs/migrations/`.
+Development startup creates the database and adds `ObjectKey`, `OcrText` and `Summary` to existing document tables. SQL scripts for existing databases are in `docs/migrations/`.
 
 ## Sprint 4 acceptance check
 
@@ -110,3 +110,11 @@ To check through the UI manually:
 5. Check worker logs with `docker compose logs ocr-worker indexing-worker`.
 
 To check retry handling, stop Elasticsearch, upload a PDF, and check that the indexing worker logs a retry. Start Elasticsearch again; the document should become searchable without another upload.
+
+## Sprint 5 summary generation
+
+1. Set `GEMINI_API_KEY` in `.env` using a key from [Google AI Studio](https://aistudio.google.com/api-keys). Set `GEMINI_MODEL` if you need a different model from the default `gemini-3.5-flash-lite`.
+2. Run `docker compose up --build -d`, then upload a PDF containing readable text through the frontend or Swagger.
+3. Check `docker compose logs genai-worker` for `Saved the summary for document`. Call `GET /api/documents/{id}` with your bearer token. The `summary` field holds the text saved in PostgreSQL and is `null` until a summary is stored. You can also query `SELECT "Id", "Summary" FROM "Documents";` in PostgreSQL.
+
+The GenAI worker sends the OCR text to Gemini. Without a key, summary jobs stay queued until the worker is recreated with a key. The worker retries temporary failures once after five seconds and logs failures it cannot recover from.

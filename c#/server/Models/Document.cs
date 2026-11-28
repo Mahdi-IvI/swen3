@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
-
 namespace Models;
 
 // Internes Dokumentmodell, das in der Datenbank gespeichert wird.
@@ -12,7 +10,7 @@ public class Document
     public required string FileName { get; set; }
     public long? SizeBytes { get; set; }
     public string? ObjectKey { get; set; }
-    [NotMapped] public string Summery { get; set; } = string.Empty;
+    public string? Summary { get; set; }
     public string? OcrText { get; set; }
     public int? ContainingFolder { get; set; }
 }

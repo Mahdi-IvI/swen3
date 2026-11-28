@@ -150,6 +150,8 @@ if (app.Environment.IsDevelopment())
         "ALTER TABLE \"Documents\" ADD COLUMN IF NOT EXISTS \"ObjectKey\" text NULL;");
     context.Database.ExecuteSqlRaw(
         "ALTER TABLE \"Documents\" ADD COLUMN IF NOT EXISTS \"OcrText\" text NULL;");
+    context.Database.ExecuteSqlRaw(
+        "ALTER TABLE \"Documents\" ADD COLUMN IF NOT EXISTS \"Summary\" text NULL;");
 
     if (!context.Users.Any(user => user.Username == "admin"))
     {

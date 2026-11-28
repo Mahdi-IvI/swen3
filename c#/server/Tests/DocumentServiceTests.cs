@@ -175,8 +175,7 @@ public class DocumentServiceTests
             Username = "mahdi",
             Name = name,
             Description = "A simple test document",
-            FileName = "name",
-            Summery = ""
+            FileName = "name"
         };
     }
 

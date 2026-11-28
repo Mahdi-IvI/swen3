@@ -12,7 +12,7 @@ public class MapperConfig : Profile
         CreateMap<Document, DocumentDto>()
             .ReverseMap()
             .ForMember(d => d.Username, opt => opt.Ignore())
-            .ForMember(d => d.Summery, opt => opt.Ignore());
+            .ForMember(d => d.Summary, opt => opt.Ignore());
 
         CreateMap<Folder, FolderDto>()
             .ReverseMap()

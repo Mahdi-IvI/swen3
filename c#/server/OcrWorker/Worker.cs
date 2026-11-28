@@ -38,6 +38,16 @@ public class Worker(
         await channel.QueueDeclareAsync(
             queue: settings.ResultQueueName, durable: true, exclusive: false, autoDelete: false,
             cancellationToken: stoppingToken);
+        await channel.QueueDeclareAsync(
+            queue: settings.SummaryQueueName, durable: true, exclusive: false, autoDelete: false,
+            cancellationToken: stoppingToken);
+        await channel.ExchangeDeclareAsync(
+            exchange: settings.ResultExchangeName, type: ExchangeType.Fanout, durable: true,
+            cancellationToken: stoppingToken);
+        await channel.QueueBindAsync(settings.ResultQueueName, settings.ResultExchangeName, routingKey: "",
+            cancellationToken: stoppingToken);
+        await channel.QueueBindAsync(settings.SummaryQueueName, settings.ResultExchangeName, routingKey: "",
+            cancellationToken: stoppingToken);
         await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 1, global: false,
             cancellationToken: stoppingToken);
 
@@ -119,17 +129,29 @@ public class Worker(
                 ContentType = "application/json",
                 MessageId = message.MessageId.ToString()
             };
-            await channel.BasicPublishAsync(
-                exchange: "",
-                routingKey: settings.ResultQueueName,
-                mandatory: true,
-                basicProperties: resultProperties,
-                body: JsonSerializer.SerializeToUtf8Bytes(result, JsonSerializerOptions.Web),
-                cancellationToken: stoppingToken);
+            try
+            {
+                await channel.BasicPublishAsync(
+                    exchange: settings.ResultExchangeName,
+                    routingKey: "",
+                    mandatory: true,
+                    basicProperties: resultProperties,
+                    body: JsonSerializer.SerializeToUtf8Bytes(result, JsonSerializerOptions.Web),
+                    cancellationToken: stoppingToken);
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogError(exception, "Could not publish OCR result for document {DocumentId}; retrying.",
+                    message.DocumentId);
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: true,
+                    cancellationToken: stoppingToken);
+                return;
+            }
 
             logger.LogInformation(
                 "Published OCR result {MessageId} for document {DocumentId} to {QueueName}; succeeded: {Succeeded}.",
-                message.MessageId, message.DocumentId, settings.ResultQueueName, error is null);
+                message.MessageId, message.DocumentId, settings.ResultExchangeName, error is null);
 
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false,
                 cancellationToken: stoppingToken);

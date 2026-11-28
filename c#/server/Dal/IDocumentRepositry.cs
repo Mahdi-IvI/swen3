@@ -10,6 +10,7 @@ public interface IDocumentRepository
     Task<Document?> GetDocumentByIdAsync(string username, int documentId);
     Task InsertDocumentAsync(string username, Document document);
     Task SaveExtractedTextAsync(string username, int documentId, string extractedText);
+    Task<bool> SaveSummaryAsync(string username, int documentId, string summary, CancellationToken cancellationToken);
     Task UpdateDocumentAsync(string username, Document document);
     Task<bool> DeleteDocumentAsync(string username, int documentId);
 }

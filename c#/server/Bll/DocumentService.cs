@@ -65,8 +65,10 @@ public class DocumentService(
         }
 
         var savedDocument = await documentRepository.GetDocumentByIdAsync(username, document.Id);
-        if (savedDocument is not null) await TryIndexDocumentAsync(savedDocument);
-        return document;
+        if (savedDocument is null) return document;
+
+        await TryIndexDocumentAsync(savedDocument);
+        return savedDocument;
     }
 
     // Löscht das Dokument oder meldet, dass es für diesen Benutzer nicht existiert.

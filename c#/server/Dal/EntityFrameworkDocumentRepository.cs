@@ -56,6 +56,15 @@ public class EntityFrameworkDocumentRepository(AppDbContext dbContext) : IDocume
         await dbContext.SaveChangesAsync();
     }
 
+    public async Task<bool> SaveSummaryAsync(
+        string username, int documentId, string summary, CancellationToken cancellationToken)
+    {
+        var updated = await dbContext.Documents
+            .Where(document => document.Username == username && document.Id == documentId && document.Summary == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(document => document.Summary, summary), cancellationToken);
+        return updated > 0;
+    }
+
     public async Task UpdateDocumentAsync(string username, Document document)
     {
         var updateDocument = await GetDocumentByIdAsync(username, document.Id);
@@ -69,7 +78,6 @@ public class EntityFrameworkDocumentRepository(AppDbContext dbContext) : IDocume
         updateDocument.FileName = document.FileName;
         updateDocument.SizeBytes = document.SizeBytes;
         updateDocument.ContainingFolder = document.ContainingFolder;
-        updateDocument.Summery = document.Summery;
 
         try
         {

@@ -9,4 +9,6 @@ public class RabbitMqOptions
     public string Password { get; set; } = "dsmpassword";
     public string QueueName { get; set; } = "ocr-jobs";
     public string ResultQueueName { get; set; } = "ocr-results";
+    public string ResultExchangeName { get; set; } = "ocr-completed";
+    public string SummaryQueueName { get; set; } = "summary-jobs";
 }
