@@ -1,4 +1,4 @@
-namespace Api.Search;
+namespace Bll.@new.Search;
 
 public sealed class ElasticsearchOptions
 {

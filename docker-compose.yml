@@ -38,7 +38,7 @@ services:
       minio-init:
         condition: service_completed_successfully
       elasticsearch:
-        condition: service_started
+        condition: service_healthy
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -76,7 +76,8 @@ services:
       retries: 20
 
   minio-init:
-    image: docker.io/pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    entrypoint: ["mcli"]
     depends_on:
       minio:
         condition: service_healthy
@@ -95,6 +96,11 @@ services:
       - "127.0.0.1:9200:9200"
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' | grep -q '\"timed_out\":false'"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
 
   ocr-worker:
     build:
@@ -114,6 +120,27 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+
+  indexing-worker:
+    build:
+      context: ./c#/server
+      dockerfile: IndexingWorker/Dockerfile
+    environment:
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__UserName: dsmuser
+      RabbitMQ__Password: dsmpassword
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=dsm;Username=dsmuser;Password=dsmpassword
+      Elasticsearch__Endpoint: http://elasticsearch:9200
+      Elasticsearch__IndexName: documents
+    depends_on:
+      api:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
 
   # Datenbank für Benutzer, Ordner und Dokument-Metadaten.
   postgres:

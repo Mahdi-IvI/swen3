@@ -3,7 +3,6 @@ using Api;
 using Api.Exceptions;
 using Api.Messaging;
 using Api.Services;
-using Api.Search;
 using Api.Storage;
 using Bll.@new;
 using Bll.@new.Messaging;
@@ -39,7 +38,6 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 builder.Services.AddScoped<IDocumentMessagePublisher, RabbitMqDocumentMessagePublisher>();
-builder.Services.AddHostedService<RabbitMqResultConsumer>();
 
 var elasticsearchSection = builder.Configuration.GetSection("Elasticsearch");
 builder.Services.Configure<ElasticsearchOptions>(elasticsearchSection);
@@ -180,7 +178,8 @@ using (var scope = app.Services.CreateScope())
             await searchIndex.EnsureIndexAsync();
             initialized = true;
         }
-        catch (HttpRequestException) when (attempt < 29)
+        catch (Exception exception) when (attempt < 29
+            && exception is HttpRequestException or TaskCanceledException)
         {
             await Task.Delay(TimeSpan.FromSeconds(2));
         }

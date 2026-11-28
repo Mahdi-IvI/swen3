@@ -3,11 +3,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Bll.@new.Search;
 using Microsoft.Extensions.Options;
 using Models;
 
-namespace Api.Search;
+namespace Bll.@new.Search;
 
 public sealed class ElasticsearchDocumentSearchIndex(
     HttpClient httpClient,

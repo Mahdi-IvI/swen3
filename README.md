@@ -13,18 +13,21 @@ Team project for the Software Engineering 3 course.
 - .NET SDK 10
 - Docker with Docker Compose
 
-Docker Compose runs the frontend, API, PostgreSQL, RabbitMQ, MinIO and a placeholder OCR worker together. The frontend is available on host port **4200**, the API on host port **5176**, PostgreSQL on host port **5433**, the RabbitMQ management UI on **15672**, and the MinIO console on **9001**. Port 80 remains available for other local services such as PNW.
+Docker Compose runs the frontend, API, PostgreSQL, RabbitMQ, MinIO, Elasticsearch, an OCR worker and an indexing worker together. The frontend is available on host port **4200**, the API on host port **5176**, PostgreSQL on host port **5433**, the RabbitMQ management UI on **15672**, and the MinIO console on **9001**. Port 80 remains available for other local services such as PNW.
 
 In Development mode, the API creates a demo account on startup if it does not already exist: **admin** / **admin123**. 
 
 ## Run with Docker Compose
 
-From the repository root, set a JWT signing secret of at least 32 characters, then start the containers:
+Create `.env` from `.env.example`. Fill in a JWT secret of at least 32 characters and the MinIO credentials, then start the containers:
 
 ```bash
-export JWT_SECRET="$(openssl rand -hex 32)"
-docker compose up --build
+cp .env.example .env
+# Edit .env before starting the containers.
+docker compose up --build -d
 ```
+
+If `.env` already exists, edit it instead of copying over it.
 
 Generate a JWT secret with `openssl rand -hex 32`, then set `JWT_SECRET` in `.env`. Set `MINIO_ROOT_USER` and a strong `MINIO_ROOT_PASSWORD` there as well. Keep the same values between runs. The `.env` file is ignored by Git; `.env.example` documents the required variables.
 
@@ -32,26 +35,28 @@ Start the containers with `docker compose up --build`. Compose reads `.env` auto
 
 The frontend is at `http://localhost:4200`, the API is at `http://localhost:5176` and Swagger UI is at `http://localhost:5176/swagger`. Run `docker compose down` to stop the containers; the database volume remains available for the next run.
 
+Compose waits for Elasticsearch to become healthy before starting the API and indexing worker.
+
 ## Run the API locally
 
 From the repository root:
 
 1. Create `c#/server/Api/appsettings.Local.json` from the example.
 2. In the new file, replace the PostgreSQL password placeholder with the password in `docker-compose.yml` (`dsmpassword` for the provided development setup). Replace the JWT secret placeholder with a secret of at least 32 characters. The local settings file is ignored by Git.
-3. Ensure the repository-root `.env` file is configured as described above, then start PostgreSQL:
-4. Start PostgreSQL and RabbitMQ:
+3. Also copy the MinIO credentials from `.env` to the local settings file.
+4. Start the supporting services:
 
    ```bash
-   docker compose up -d postgres rabbitmq
+   docker compose up -d postgres rabbitmq minio-init elasticsearch ocr-worker
    ```
 
-4. Start the API in Development mode:
+5. Start the API in Development mode:
 
    ```bash
    dotnet run --project 'c#/server/Api/Api.csproj' --launch-profile http
    ```
 
-Use `c#/server/Api/server.http` for example requests: register or log in, copy the returned JWT into `@token`, and copy created document and folder IDs into the variables at the top. Stop the Compose API before running the API locally because both use port 5176.
+Use `c#/server/Api/server.http` for example requests: register or log in, copy the returned JWT into `@token`, and copy created document and folder IDs into the variables at the top. Stop the Compose API before running the API locally because both use port 5176. For the complete upload-to-search flow, use the full Compose setup, which also runs the indexing worker.
 
 Run the tests with:
 
@@ -67,10 +72,41 @@ dotnet test 'c#/server/server.sln'
 
 Document and folder requests require `Authorization: Bearer <token>`. A folder can have a `containingFolder` ID to place it under another folder owned by the same user. A document can also have a `containingFolder` ID for one of its owner's folders, or `null` to remain outside folders. Document requests currently store metadata, including `fileName`.
 
-RabbitMQ and placeholder OCR worker
+## OCR and full-text search
 
-After a document is saved, the API publishes a JSON message with `messageId`, `documentId`, `fileName` and optional `objectKey` to the durable `ocr-jobs` queue through RabbitMQ's default exchange. For file uploads, the OCR worker downloads the object from MinIO-compatible storage and logs its size; it does not extract text yet. It republishes the same fields to the durable `ocr-results` queue, then acknowledges the job. The API consumes and logs the result, then acknowledges it. OCR text extraction and persistence of OCR text are not implemented yet.
+The processing flow is:
 
-RabbitMQ's management UI is at `http://localhost:15672` (development login: `dsmuser` / `dsmpassword`). API and worker settings can be overridden with `RabbitMQ__HostName`, `RabbitMQ__Port`, `RabbitMQ__UserName`, `RabbitMQ__Password` and `RabbitMQ__QueueName`. Defaults connect to `localhost:5672`; Compose sets the host to `rabbitmq`.
+1. The frontend uploads a PDF to `POST /api/documents/upload`.
+2. The API stores the file in MinIO and its metadata in PostgreSQL, then publishes a persistent job to `ocr-jobs`.
+3. The OCR worker downloads the original file from MinIO, renders PDF pages with Poppler and extracts text using Tesseract (German and English). It publishes the text to `ocr-results`.
+4. The separate indexing worker consumes the result, saves `OcrText` in PostgreSQL and indexes the document in Elasticsearch.
+5. The frontend calls `GET /api/documents/search?term=...`. Elasticsearch searches names, descriptions, filenames and OCR text, including fuzzy matching. Results are limited to the logged-in user and the UI displays the current folder.
 
-MinIO-compatible storage stores uploaded file objects separately from PostgreSQL. Compose uses the maintained Silo fork of MinIO because the upstream community container images are no longer publicly pullable. It persists objects in the `minio_data` volume and creates the `documents` bucket on startup. Authenticated uploads to `POST /api/documents/upload` store files in the bucket, save their object key with document metadata in PostgreSQL, and include that key in the OCR job. Files are limited to 25 MB. Existing databases add the `ObjectKey` column automatically in Development; see `docs/migrations/002-add-document-object-key.sql` for other environments.
+The indexing worker acknowledges a successful OCR result only after both saving and indexing succeed. If PostgreSQL or Elasticsearch fails, it waits five seconds and puts the message back on the queue. Reprocessing writes the same document ID, so it updates the existing search entry. Results for deleted documents are rejected; OCR failures are logged and acknowledged.
+
+Metadata changes and deletions also update the search index through the API. The API reindexes existing database records at startup. Search falls back to a simple database text search if Elasticsearch is unavailable; that fallback does not provide fuzzy matching.
+
+RabbitMQ management is at `http://localhost:15672` (development login: `dsmuser` / `dsmpassword`). Elasticsearch is at `http://localhost:9200`. Queue settings use `RabbitMQ__...`, and search settings use `Elasticsearch__Endpoint` and `Elasticsearch__IndexName`.
+
+Uploaded files are stored in MinIO's persistent `documents` bucket. The console is at `http://localhost:9001`, using the credentials from `.env`. Compose uses the Silo fork of MinIO. Uploads are limited to **15 MB**. PDF and DOCX support text extraction; XLSX, PPTX and TXT can be stored but currently do not support extraction.
+
+Development startup creates the database and adds `ObjectKey` and `OcrText` to existing document tables. SQL scripts for existing databases are in `docs/migrations/`.
+
+## Sprint 4 acceptance check
+
+With Docker Desktop running and `.env` configured:
+
+```bash
+docker compose build
+docker compose up -d
+```
+
+To check through the UI manually:
+
+1. Open `http://localhost:4200` and log in with `admin` / `admin123`.
+2. Upload a PDF containing the word `Hello` (for example, `HelloWorld.pdf`) with any name and description.
+3. Wait a few seconds for OCR, then search for `Hello`. The uploaded document should appear.
+4. Search for another word that appears only inside the PDF to verify that document content is searchable.
+5. Check worker logs with `docker compose logs ocr-worker indexing-worker`.
+
+To check retry handling, stop Elasticsearch, upload a PDF, and check that the indexing worker logs a retry. Start Elasticsearch again; the document should become searchable without another upload.

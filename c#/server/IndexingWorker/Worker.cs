@@ -1,16 +1,15 @@
 using System.Text.Json;
-using Bll.@new;
 using Microsoft.Extensions.Options;
 using Models.Messaging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
-namespace Api.Messaging;
+namespace IndexingWorker;
 
-public sealed class RabbitMqResultConsumer(
+public sealed class Worker(
     IOptions<RabbitMqOptions> options,
     IServiceScopeFactory scopeFactory,
-    ILogger<RabbitMqResultConsumer> logger) : BackgroundService
+    ILogger<Worker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -68,10 +67,9 @@ public sealed class RabbitMqResultConsumer(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                var documentService = scope.ServiceProvider.GetRequiredService<IDocumentService>();
-                await documentService.SaveExtractedTextAsync(
-                    message.Username, message.DocumentId, message.ExtractedText!);
-                logger.LogInformation("Saved {CharacterCount} OCR characters for document {DocumentId}.",
+                var indexingService = scope.ServiceProvider.GetRequiredService<IndexingService>();
+                await indexingService.ProcessAsync(message, stoppingToken);
+                logger.LogInformation("Saved and indexed {CharacterCount} OCR characters for document {DocumentId}.",
                     message.ExtractedText!.Length, message.DocumentId);
                 await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false,
                     cancellationToken: stoppingToken);
@@ -85,8 +83,9 @@ public sealed class RabbitMqResultConsumer(
             }
             catch (Exception exception)
             {
-                logger.LogError(exception, "Could not save OCR result for document {DocumentId}; requeuing.",
+                logger.LogError(exception, "Could not save or index document {DocumentId}; retrying in 5 seconds.",
                     message.DocumentId);
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
                 await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: true,
                     cancellationToken: stoppingToken);
             }
@@ -94,7 +93,7 @@ public sealed class RabbitMqResultConsumer(
 
         await channel.BasicConsumeAsync(queue: settings.ResultQueueName, autoAck: false,
             consumer: consumer, cancellationToken: stoppingToken);
-        logger.LogInformation("API is waiting for OCR results on {QueueName}.", settings.ResultQueueName);
+        logger.LogInformation("Indexing worker is waiting for OCR results on {QueueName}.", settings.ResultQueueName);
 
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }

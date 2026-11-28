@@ -48,13 +48,6 @@ public class DocumentService(
                    $"Document with ID '{documentId}' not found for user '{username}'.");
     }
 
-    public async Task SaveExtractedTextAsync(string username, int documentId, string extractedText)
-    {
-        await documentRepository.SaveExtractedTextAsync(username, documentId, extractedText);
-        var document = await documentRepository.GetDocumentByIdAsync(username, documentId);
-        if (document is not null) await TryIndexDocumentAsync(document);
-    }
-
     // Prüft den Zielordner und speichert Änderungen für dieses Dokument.
     public async Task<Document> UpdateDocumentAsync(string username, Document document)
     {
