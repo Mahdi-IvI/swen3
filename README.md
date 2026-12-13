@@ -58,23 +58,23 @@ From the repository root:
 
 Use `c#/server/Api/server.http` for example requests: register or log in, copy the returned JWT into `@token`, and copy created document and folder IDs into the variables at the top. Stop the Compose API before running the API locally because both use port 5176. For the complete upload-to-search flow, use the full Compose setup, which also runs the indexing worker.
 
-Run the tests with:
+Run the backend unit tests with:
 
 ```bash
-dotnet test 'c#/server/server.sln'
+dotnet test 'c#/server/server.sln' --filter 'Category!=Integration'
 ```
 
 ## Sprint 6 integration test: folder upload
 
-The integration test `AdminCanCreateFolderAndUploadProbePdfIntoIt` exercises the running API: it logs in, creates `test ordner`, uploads `c#/server/Tests/TestData/probe.pdf` into that folder, and verifies the saved document through the API. It removes the document and folder it created at the end.
+The integration test `AdminCanCreateFolderAndUploadProbePdfIntoIt` exercises the running API: it logs in, creates `test ordner`, uploads `c#/server/Tests/TestData/probe.pdf` into that folder, and verifies the saved document through the API. It checks that both delete requests succeed.
 
 Start the required services and API first:
 
 ```bash
-docker compose up --build -d
+docker compose up --build -d api
 ```
 
-Then run the integration test from the repository root:
+Once Swagger is reachable at `http://localhost:5176/swagger`, run the integration test from the repository root:
 
 ```bash
 dotnet test 'c#/server/Tests/Tests.csproj' --filter Category=Integration

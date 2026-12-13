@@ -244,7 +244,7 @@ public class DocumentsController(
 
     [HttpDelete("{id:int}")]
     // Löscht das Dokument des angemeldeten Benutzers.
-    public async Task<ActionResult> Delete(int id)
+    public async Task<ActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         var username = GetUsername();
         if (username == null)
@@ -254,6 +254,13 @@ public class DocumentsController(
 
         try
         {
+            var document = await documentService.GetDocumentByIdAsync(username, id);
+            if (!string.IsNullOrWhiteSpace(document.ObjectKey))
+            {
+                // Den Schlüssel für einen erneuten Löschversuch behalten, falls MinIO nicht erreichbar ist.
+                await objectStore.DeleteAsync(document.ObjectKey, cancellationToken);
+            }
+
             await documentService.RemoveDocumentAsync(username, id);
             logger.LogInformation("User {Username} deleted Document {DocumentId}.", username, id);
             return NoContent();
