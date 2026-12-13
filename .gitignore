@@ -43,6 +43,7 @@ pnpm-debug.log*
 # Logs
 logs/
 *.log
+/batch-data/
 
 # Local environment and secrets
 .env

@@ -10,6 +10,8 @@ using Bll.@new.Search;
 using Dal;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Minio;
@@ -145,7 +147,13 @@ if (app.Environment.IsDevelopment())
     var services = scope.ServiceProvider;
 
     var context = services.GetRequiredService<AppDbContext>();
-    context.Database.EnsureCreated();
+    if (!context.Database.EnsureCreated() &&
+        !context.Database.SqlQuery<bool>($"""SELECT to_regclass('"Documents"') IS NOT NULL AS "Value" """).Single())
+    {
+        // Der Batch-Worker kann seine Tabelle anlegen, bevor die API zum ersten Mal startet.
+        context.GetService<IRelationalDatabaseCreator>().CreateTables();
+    }
+
     context.Database.ExecuteSqlRaw(
         "ALTER TABLE \"Documents\" ADD COLUMN IF NOT EXISTS \"ObjectKey\" text NULL;");
     context.Database.ExecuteSqlRaw(

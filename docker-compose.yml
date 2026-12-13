@@ -161,6 +161,25 @@ services:
       postgres:
         condition: service_healthy
 
+  batch-worker:
+    build:
+      context: ./c#/server
+      dockerfile: BatchWorker/Dockerfile
+    environment:
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=dsm;Username=dsmuser;Password=dsmpassword
+      Batch__DailyAt: "${BATCH_DAILY_AT:-01:00}"
+      Batch__InputDirectory: "/batch/${BATCH_INPUT_DIR:-input}"
+      Batch__ArchiveDirectory: /batch/archive
+      Batch__FilePattern: "${BATCH_FILE_PATTERN:-access-*.xml}"
+      Batch__RunOnStartup: "${BATCH_RUN_ON_STARTUP:-false}"
+    volumes:
+      - type: bind
+        source: "${BATCH_DATA_DIR:-./batch-data}"
+        target: /batch
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # Datenbank für Benutzer, Ordner und Dokument-Metadaten.
   postgres:
     image: postgres:15

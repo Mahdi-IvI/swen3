@@ -13,7 +13,7 @@ Team project for the Software Engineering 3 course.
 - .NET SDK 10
 - Docker with Docker Compose
 
-Docker Compose runs the frontend, API, PostgreSQL, RabbitMQ, MinIO, Elasticsearch, and the OCR, indexing and GenAI workers. The frontend is available on host port **4200**, the API on host port **5176**, PostgreSQL on host port **5433**, the RabbitMQ management UI on **15672**, and the MinIO console on **9001**. Port 80 remains available for other local services such as PNW.
+Docker Compose runs the frontend, API, PostgreSQL, RabbitMQ, MinIO, Elasticsearch, and the OCR, indexing, GenAI and access log batch workers. The frontend is available on host port **4200**, the API on host port **5176**, PostgreSQL on host port **5433**, the RabbitMQ management UI on **15672**, and the MinIO console on **9001**. Port 80 remains available for other local services such as PNW.
 
 In Development mode, the API creates a demo account on startup if it does not already exist: **admin** / **admin123**. 
 
@@ -24,6 +24,7 @@ Create `.env` from `.env.example`. Fill in a JWT secret of at least 32 character
 ```bash
 cp .env.example .env
 # Edit .env before starting the containers.
+mkdir -p batch-data/input batch-data/archive
 docker compose up --build -d
 ```
 
@@ -81,6 +82,43 @@ dotnet test 'c#/server/Tests/Tests.csproj' --filter Category=Integration
 ```
 
 The test uses `http://localhost:5176` and the Development demo account `admin` / `admin123` by default. Override these with `INTEGRATION_TEST_BASE_URL`, `INTEGRATION_TEST_USERNAME`, and `INTEGRATION_TEST_PASSWORD` if needed. The API, PostgreSQL and MinIO must be reachable; see `.env` setup above.
+
+## Sprint 6 batch processing
+
+The `batch-worker` imports XML access logs from external systems. Each file has an `accessLogs` root with a `source` attribute and `access` entries. Each entry has an `id`, ISO 8601 `timestamp` with a time zone offset, `username`, `documentId`, and `action`. Use a stable event ID within each source so repeated imports can skip duplicates.
+
+The worker creates the PostgreSQL table `access_logs` on its first run. It commits each file as a transaction, then moves the XML to the archive. Failed files stay in the input folder for the next run.
+
+### Run the sample
+
+From the repository root, using the default paths:
+
+```bash
+mkdir -p batch-data/input batch-data/archive
+cp docs/samples/access-example.xml batch-data/input/
+BATCH_RUN_ON_STARTUP=true docker compose up --build -d batch-worker
+docker compose logs -f batch-worker
+```
+
+Once the log reports that the file was archived, press Ctrl+C to stop following the logs. Check the archived file and the two imported events:
+
+```bash
+ls batch-data/archive
+docker compose exec -T postgres psql -U dsmuser -d dsm -c \
+  "SELECT event_id, accessed_at, username, document_id, action FROM access_logs WHERE source = 'example-system' ORDER BY accessed_at;"
+```
+
+Set these options in `.env` and run `docker compose up -d batch-worker` to apply them:
+
+| Variable | Default | Description |
+|---|---|---|
+| `BATCH_DAILY_AT` | `01:00` | Daily start time in UTC, in `HH:mm` format |
+| `BATCH_DATA_DIR` | `./batch-data` | Host folder containing the input and archive |
+| `BATCH_INPUT_DIR` | `input` | Input folder relative to `BATCH_DATA_DIR` |
+| `BATCH_FILE_PATTERN` | `access-*.xml` | Filename pattern for input XML files |
+| `BATCH_RUN_ON_STARTUP` | `false` | Also run immediately when the worker starts |
+
+The archive is under `${BATCH_DATA_DIR}/archive`. With the default startup setting, the worker waits for the scheduled time.
 
 ## API overview
 
