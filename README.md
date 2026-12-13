@@ -64,6 +64,24 @@ Run the tests with:
 dotnet test 'c#/server/server.sln'
 ```
 
+## Sprint 6 integration test: folder upload
+
+The integration test `AdminCanCreateFolderAndUploadProbePdfIntoIt` exercises the running API: it logs in, creates `test ordner`, uploads `c#/server/Tests/TestData/probe.pdf` into that folder, and verifies the saved document through the API. It removes the document and folder it created at the end.
+
+Start the required services and API first:
+
+```bash
+docker compose up --build -d
+```
+
+Then run the integration test from the repository root:
+
+```bash
+dotnet test 'c#/server/Tests/Tests.csproj' --filter Category=Integration
+```
+
+The test uses `http://localhost:5176` and the Development demo account `admin` / `admin123` by default. Override these with `INTEGRATION_TEST_BASE_URL`, `INTEGRATION_TEST_USERNAME`, and `INTEGRATION_TEST_PASSWORD` if needed. The API, PostgreSQL and MinIO must be reachable; see `.env` setup above.
+
 ## API overview
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/me`
